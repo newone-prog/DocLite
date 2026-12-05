@@ -1,0 +1,25 @@
+# Gradle & Kotlin build caches/outputs
+.gradle/
+.kotlin/
+.tmp/
+build/
+app/build/
+gradle-8.9/
+
+# Local IDE & SDK config
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Signing keys & generated APKs
+*.keystore
+*.jks
+*.apk
+
+# Local test artifacts & dumps
+screenshots/
+extracted_docx/
+dump_*.xml
+gbg.zip
+*.avd.url

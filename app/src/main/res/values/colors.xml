@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand colors -->
+    <color name="primary">#1E293B</color>
+    <color name="primary_dark">#0F172A</color>
+    <color name="accent_blue">#2563EB</color>
+    <color name="accent_red_pdf">#DC2626</color>
+    <color name="accent_blue_word">#2563EB</color>
+    <color name="accent_green_excel">#16A34A</color>
+    <color name="accent_orange_ppt">#EA580C</color>
+    <color name="background_light">#F8FAFC</color>
+    <color name="surface_light">#FFFFFF</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+</resources>
+

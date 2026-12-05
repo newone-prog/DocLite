@@ -1,0 +1,13 @@
+DocLite - Lightweight Android Document Viewer
+==================================================
+
+Privacy Philosophy:
+- 100% Offline execution
+- Physical absence of INTERNET permission in AndroidManifest.xml
+- Zero trackers, no telemetry, no third-party cloud SDKs
+
+Memory Architecture:
+- Streaming ZipInputStream + XmlPullParser
+- Virtualized LazyColumn lists with recyclable views
+- Low to zero RAM footprint
+

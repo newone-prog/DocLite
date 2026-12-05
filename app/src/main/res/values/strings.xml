@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">DocLite</string>
+    <string name="app_tagline">Fast, Lightweight &amp; Private Document Viewer</string>
+    <string name="open_document">Open Document</string>
+    <string name="browse_files">Browse Files</string>
+    <string name="recent_documents">Recent Documents</string>
+    <string name="no_recent_documents">No recent documents yet</string>
+    <string name="clear_recents">Clear History</string>
+    <string name="confirm_clear_recents">Clear all recent document shortcuts?</string>
+    <string name="privacy_guarantee">100% Offline • Zero Tracking • Zero Cloud</string>
+    <string name="privacy_desc">DocLite contains no internet permission, no analytics, no ads, and no external tracking. Documents remain strictly on your device.</string>
+    <string name="search_hint">Search in document…</string>
+    <string name="page_number">Page %1$d of %2$d</string>
+    <string name="sheet_number">Sheet %1$d of %2$d</string>
+    <string name="slide_number">Slide %1$d of %2$d</string>
+    <string name="jump_to_page">Jump to Page</string>
+    <string name="document_info">Document Properties</string>
+    <string name="share_file">Share File</string>
+    <string name="print_document">Print Document</string>
+    <string name="copy_text">Copy Text</string>
+    <string name="error_opening_document">Unable to open document: %1$s</string>
+    <string name="empty_document">Document is empty or contains no readable content.</string>
+</resources>
+
