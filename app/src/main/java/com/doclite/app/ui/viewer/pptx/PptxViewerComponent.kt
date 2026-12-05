@@ -957,6 +957,13 @@ private fun SlideCard(
                     )
                 }
 
+                val unpositionedItems = remember(slide) {
+                    slide.items.filter { itemBounds(it) == null }
+                }
+                val hasPositionedTitle = remember(slide) {
+                    slide.items.any { it is SlideItem.ShapeBlock && it.isTitle && itemBounds(it) != null }
+                }
+
                 slide.items.forEach { item ->
                     val b = itemBounds(item)
                     if (b != null) {
@@ -990,7 +997,8 @@ private fun SlideCard(
                                         ptScale = ptScale,
                                         searchQuery = searchQuery,
                                         isDarkSlide = isDarkSlide,
-                                        defaultTextColor = defaultTextColor
+                                        defaultTextColor = defaultTextColor,
+                                        fillContainer = true
                                     )
                                 }
                                 is SlideItem.TableBlock -> {
@@ -1014,6 +1022,74 @@ private fun SlideCard(
                                     )
                                 }
                                 is SlideItem.TextBlock -> {}
+                            }
+                        }
+                    }
+                }
+
+                if (unpositionedItems.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                top = if (hasPositionedTitle) (canvasH * 0.22f).coerceAtLeast(36.dp) else 16.dp,
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 14.dp
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        unpositionedItems.forEach { item ->
+                            when (item) {
+                                is SlideItem.ShapeBlock -> {
+                                    PositionedShapeContent(
+                                        shape = item,
+                                        ptScale = ptScale,
+                                        searchQuery = searchQuery,
+                                        isDarkSlide = isDarkSlide,
+                                        defaultTextColor = defaultTextColor,
+                                        fillContainer = false
+                                    )
+                                }
+                                is SlideItem.TextBlock -> {
+                                    PositionedShapeContent(
+                                        shape = SlideItem.ShapeBlock(paragraphs = listOf(item)),
+                                        ptScale = ptScale,
+                                        searchQuery = searchQuery,
+                                        isDarkSlide = isDarkSlide,
+                                        defaultTextColor = defaultTextColor,
+                                        fillContainer = false
+                                    )
+                                }
+                                is SlideItem.ImageBlock -> {
+                                    val bmp = remember(item.imageFile.absolutePath) {
+                                        decodeBitmapSafe(item.imageFile, maxTargetPx = 1024)
+                                    }
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = item.descr,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = canvasH * 0.5f)
+                                        )
+                                    }
+                                }
+                                is SlideItem.TableBlock -> {
+                                    SlideTableCard(table = item, isDark = isDarkSlide)
+                                }
+                                is SlideItem.ChartBlock -> {
+                                    NativeChartComponent(
+                                        chart = item.chart,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 120.dp, max = canvasH * 0.55f)
+                                    )
+                                }
+                                is SlideItem.FormulaBlock -> {
+                                    SlideFormulaCard(formula = item, isDark = isDarkSlide)
+                                }
                             }
                         }
                     }
@@ -1256,7 +1332,8 @@ private fun PositionedShapeContent(
     ptScale: Float,
     searchQuery: String,
     isDarkSlide: Boolean,
-    defaultTextColor: Color
+    defaultTextColor: Color,
+    fillContainer: Boolean = true
 ) {
     val fillColor = remember(shape.fillColorHex) {
         shape.fillColorHex?.let { hex ->
@@ -1283,8 +1360,7 @@ private fun PositionedShapeContent(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = (if (fillContainer) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .then(if (fillColor != null) Modifier.background(fillColor) else Modifier)
             .then(if (borderColor != null) Modifier.border(1.dp, borderColor) else Modifier)
             .padding(

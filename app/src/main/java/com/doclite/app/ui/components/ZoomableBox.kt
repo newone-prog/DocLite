@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -56,6 +58,7 @@ fun ZoomableBox(
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var activeAnimationJob by remember { mutableStateOf<Job?>(null) }
+    var measuredSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Reset zoom when requested (e.g., when slide/page/sheet changes)
     LaunchedEffect(onResetRequest) {
@@ -68,11 +71,17 @@ fun ZoomableBox(
     }
 
     BoxWithConstraints(
-        modifier = modifier.clipToBounds(),
+        modifier = modifier
+            .clipToBounds()
+            .onSizeChanged { measuredSize = it },
         contentAlignment = Alignment.Center
     ) {
-        val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val widthPx = (if (measuredSize.width > 0) measuredSize.width else constraints.maxWidth)
+            .toFloat()
+            .coerceAtLeast(1f)
+        val heightPx = (if (measuredSize.height > 0) measuredSize.height else if (constraints.hasBoundedHeight) constraints.maxHeight else 1)
+            .toFloat()
+            .coerceAtLeast(1f)
 
         fun clampOffset(proposed: Offset, targetScale: Float): Offset {
             if (targetScale <= 1.01f) return Offset.Zero

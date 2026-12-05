@@ -38,7 +38,8 @@ object PptxStreamingParser {
         val images: Map<String, String> = emptyMap(),
         val charts: Map<String, String> = emptyMap(),
         val layoutTarget: String? = null,
-        val masterTarget: String? = null
+        val masterTarget: String? = null,
+        val diagrams: Map<String, String> = emptyMap()
     )
 
     private data class BackgroundStyle(
@@ -73,6 +74,7 @@ object PptxStreamingParser {
         val mediaFiles = mutableMapOf<String, File>()
         val chartModels = mutableMapOf<String, ChartModel>()
         val claimedCharts = mutableSetOf<String>()
+        val diagramXmlMap = mutableMapOf<String, ByteArray>()
 
         val sessionMediaDir = cacheDir?.let { dir ->
             dir.listFiles { file -> file.isDirectory && file.name.startsWith("pptx_media_") }
@@ -129,6 +131,12 @@ object PptxStreamingParser {
                         val chartFileName = name.substringAfterLast("/")
                         OpenXmlChartParser.parse(zip)?.let { chartModel ->
                             chartModels[chartFileName] = chartModel
+                        }
+                    }
+                    name.startsWith("ppt/diagrams/") && name.endsWith(".xml") && !name.contains("_rels") -> {
+                        val diagFileName = name.substringAfterLast("/")
+                        if (diagFileName.startsWith("drawing") || diagFileName.startsWith("data")) {
+                            diagramXmlMap[diagFileName] = zip.readBytes()
                         }
                     }
                 }
@@ -194,9 +202,11 @@ object PptxStreamingParser {
                 slideNumber = sequentialIndex,
                 imageRelMap = rels.images,
                 chartRelMap = rels.charts,
+                diagramRelMap = rels.diagrams,
                 mediaFiles = mediaFiles,
                 chartModels = chartModels,
                 claimedCharts = claimedCharts,
+                diagramXmlMap = diagramXmlMap,
                 themeColors = themeColors,
                 slideW = slideWidthEmu,
                 slideH = slideHeightEmu,
@@ -307,6 +317,7 @@ object PptxStreamingParser {
     private fun parseRelationships(stream: InputStream): SlideRels {
         val imageMap = mutableMapOf<String, String>()
         val chartMap = mutableMapOf<String, String>()
+        val diagramMap = mutableMapOf<String, String>()
         var layoutTarget: String? = null
         var masterTarget: String? = null
         try {
@@ -335,6 +346,10 @@ object PptxStreamingParser {
                         type.endsWith("/slideMaster", ignoreCase = true) || target.contains("slideMaster") -> {
                             masterTarget = target.substringAfterLast("/")
                         }
+                        target.contains("diagrams/") -> {
+                            val fileName = target.substringAfterLast("/")
+                            if (id != null && fileName.isNotEmpty()) diagramMap[id] = fileName
+                        }
                     }
                 }
                 eventType = parser.next()
@@ -342,7 +357,7 @@ object PptxStreamingParser {
         } catch (_: Throwable) {
             // Best effort
         }
-        return SlideRels(imageMap, chartMap, layoutTarget, masterTarget)
+        return SlideRels(imageMap, chartMap, layoutTarget, masterTarget, diagramMap)
     }
 
     private fun parseTemplateInfo(
@@ -563,9 +578,11 @@ object PptxStreamingParser {
         slideNumber: Int,
         imageRelMap: Map<String, String>,
         chartRelMap: Map<String, String>,
+        diagramRelMap: Map<String, String>,
         mediaFiles: Map<String, File>,
         chartModels: Map<String, ChartModel>,
         claimedCharts: MutableSet<String>,
+        diagramXmlMap: Map<String, ByteArray>,
         themeColors: Map<String, String>,
         slideW: Float,
         slideH: Float,
@@ -618,8 +635,10 @@ object PptxStreamingParser {
                         val frameItem = parseGraphicFrame(
                             parser = parser,
                             chartRelMap = chartRelMap,
+                            diagramRelMap = diagramRelMap,
                             chartModels = chartModels,
                             claimedCharts = claimedCharts,
+                            diagramXmlMap = diagramXmlMap,
                             slideW = slideW,
                             slideH = slideH
                         )
@@ -1000,8 +1019,10 @@ object PptxStreamingParser {
     private fun parseGraphicFrame(
         parser: XmlPullParser,
         chartRelMap: Map<String, String>,
+        diagramRelMap: Map<String, String>,
         chartModels: Map<String, ChartModel>,
         claimedCharts: MutableSet<String>,
+        diagramXmlMap: Map<String, ByteArray>,
         slideW: Float,
         slideH: Float
     ): SlideItem? {
@@ -1009,6 +1030,7 @@ object PptxStreamingParser {
         var bounds: SlideBounds? = null
         var tableBlock: SlideItem.TableBlock? = null
         var chartBlock: SlideItem.ChartBlock? = null
+        var diagramBlock: SlideItem.ShapeBlock? = null
 
         while (depth > 0) {
             when (parser.next()) {
@@ -1037,6 +1059,18 @@ object PptxStreamingParser {
                                 }
                             }
                         }
+                        "relIds" -> {
+                            val relIds = (0 until parser.attributeCount).mapNotNull { i ->
+                                parser.getAttributeValue(i)
+                            }
+                            val diagFileName = relIds.firstNotNullOfOrNull { id -> diagramRelMap[id] }
+                                ?: diagramRelMap.values.firstOrNull { it.startsWith("drawing") }
+                                ?: diagramRelMap.values.firstOrNull()
+                            val diagBytes = diagFileName?.let { diagramXmlMap[it] }
+                            if (diagBytes != null) {
+                                diagramBlock = parseDiagramFallback(diagBytes)
+                            }
+                        }
                     }
                 }
                 XmlPullParser.END_TAG -> depth--
@@ -1045,8 +1079,60 @@ object PptxStreamingParser {
         return when {
             tableBlock != null -> tableBlock!!.copy(bounds = bounds)
             chartBlock != null -> chartBlock!!.copy(bounds = bounds)
+            diagramBlock != null -> diagramBlock!!.copy(bounds = bounds)
             else -> null
         }
+    }
+
+    private fun parseDiagramFallback(xmlBytes: ByteArray): SlideItem.ShapeBlock? {
+        val paragraphs = mutableListOf<SlideItem.TextBlock>()
+        try {
+            val parser = XmlParserUtils.createPullParser()
+            parser.setInput(xmlBytes.inputStream(), "UTF-8")
+            var inP = false
+            var inT = false
+            val currentText = StringBuilder()
+            var eventType = parser.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                when (eventType) {
+                    XmlPullParser.START_TAG -> when (parser.name) {
+                        "p" -> {
+                            inP = true
+                            currentText.clear()
+                        }
+                        "t" -> if (inP) inT = true
+                    }
+                    XmlPullParser.TEXT -> if (inT) currentText.append(parser.text ?: "")
+                    XmlPullParser.END_TAG -> when (parser.name) {
+                        "t" -> inT = false
+                        "p" -> {
+                            val txt = currentText.toString().trim()
+                            if (txt.isNotEmpty()) {
+                                paragraphs.add(
+                                    SlideItem.TextBlock(
+                                        runs = listOf(TextRun(text = txt, fontSizeSp = 13f)),
+                                        fullText = txt,
+                                        isBullet = true
+                                    )
+                                )
+                            }
+                            inP = false
+                        }
+                    }
+                }
+                eventType = parser.next()
+            }
+        } catch (_: Throwable) {}
+        if (paragraphs.isEmpty()) return null
+        return SlideItem.ShapeBlock(
+            paragraphs = paragraphs,
+            fillColorHex = "F8FAFC",
+            borderColorHex = "CBD5E1",
+            insetLeftPt = 12f,
+            insetTopPt = 10f,
+            insetRightPt = 12f,
+            insetBottomPt = 10f
+        )
     }
 
     private fun parsePptTable(parser: XmlPullParser): SlideItem.TableBlock? {
