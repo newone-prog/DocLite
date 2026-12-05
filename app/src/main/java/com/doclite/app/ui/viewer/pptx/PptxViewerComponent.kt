@@ -77,7 +77,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -975,7 +977,13 @@ private fun SlideCard(
                         Box(
                             modifier = Modifier
                                 .offset(x = xDp, y = yDp)
-                                .size(width = wDp, height = hDp)
+                                .then(
+                                    if (item is SlideItem.ShapeBlock) {
+                                        Modifier.width(wDp).heightIn(min = hDp)
+                                    } else {
+                                        Modifier.size(width = wDp, height = hDp)
+                                    }
+                                )
                         ) {
                             when (item) {
                                 is SlideItem.ImageBlock -> {
@@ -998,7 +1006,7 @@ private fun SlideCard(
                                         searchQuery = searchQuery,
                                         isDarkSlide = isDarkSlide,
                                         defaultTextColor = defaultTextColor,
-                                        fillContainer = true
+                                        minHeightDp = hDp
                                     )
                                 }
                                 is SlideItem.TableBlock -> {
@@ -1333,7 +1341,8 @@ private fun PositionedShapeContent(
     searchQuery: String,
     isDarkSlide: Boolean,
     defaultTextColor: Color,
-    fillContainer: Boolean = true
+    fillContainer: Boolean = false,
+    minHeightDp: Dp = 0.dp
 ) {
     val fillColor = remember(shape.fillColorHex) {
         shape.fillColorHex?.let { hex ->
@@ -1360,7 +1369,7 @@ private fun PositionedShapeContent(
     }
 
     Column(
-        modifier = (if (fillContainer) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+        modifier = (if (fillContainer) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeightDp))
             .then(if (fillColor != null) Modifier.background(fillColor) else Modifier)
             .then(if (borderColor != null) Modifier.border(1.dp, borderColor) else Modifier)
             .padding(
@@ -1448,6 +1457,9 @@ private fun PositionedShapeContent(
                 textAlign = textAlign,
                 color = fallbackTextColor,
                 lineHeight = (maxRunSp * p.spacing.lineSpacingMultiplier).sp,
+                style = TextStyle(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = leftMarginDp)
