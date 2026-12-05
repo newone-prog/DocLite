@@ -1,8 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+val releaseKeystoreFile = file("release.keystore")
+val hasReleaseSigning = releaseKeystoreFile.exists() && (
+    !System.getenv("KEYSTORE_PASSWORD").isNullOrBlank() ||
+        !keystoreProps.getProperty("storePassword").isNullOrBlank()
+)
 
 android {
     namespace = "com.doclite.app"
@@ -29,12 +43,14 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystoreFile = file("release.keystore")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            if (hasReleaseSigning) {
+                storeFile = releaseKeystoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                    ?: keystoreProps.getProperty("storePassword", "")
+                keyAlias = System.getenv("KEY_ALIAS")
+                    ?: keystoreProps.getProperty("keyAlias", "")
+                keyPassword = System.getenv("KEY_PASSWORD")
+                    ?: keystoreProps.getProperty("keyPassword", "")
             }
         }
     }
@@ -47,7 +63,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (file("release.keystore").exists()) {
+            signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
@@ -55,6 +71,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

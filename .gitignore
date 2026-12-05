@@ -16,6 +16,7 @@ local.properties
 *.keystore
 *.jks
 *.apk
+keystore.properties
 
 # Local test artifacts & dumps
 screenshots/
