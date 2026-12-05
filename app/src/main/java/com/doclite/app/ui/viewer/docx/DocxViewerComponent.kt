@@ -115,9 +115,7 @@ fun DocxViewerComponent(
                 isDocxZoomed = scale > 1.02f
             },
             onScrollY = { deltaY ->
-                coroutineScope.launch {
-                    listState.scrollBy(deltaY)
-                }
+                listState.dispatchRawDelta(deltaY)
             }
         ) {
             SelectionContainer {

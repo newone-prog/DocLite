@@ -1,25 +1,15 @@
 package com.doclite.app.ui.viewer.pdf
 
 import android.graphics.Bitmap
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.gestures.transformable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +21,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,16 +28,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doclite.app.parser.PdfDocumentParser
+import com.doclite.app.ui.components.ZoomableBox
 import com.doclite.app.ui.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -61,17 +49,10 @@ fun PdfViewerComponent(
 ) {
     val pageCount = parser.pageCount
     val listState = rememberLazyListState()
-    val horizontalScrollState = rememberScrollState()
-    val coroutineScope = rememberCoroutineScope()
 
     val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
     val screenWidthDp = configuration.screenWidthDp.dp
-    val screenWidthPx = with(density) { screenWidthDp.roundToPx() }
-
-    // Smooth pinch & double-tap zoom controller
-    val scaleAnim = remember { Animatable(1f) }
-    val currentScale = scaleAnim.value
+    var isPdfZoomed by remember { mutableStateOf(false) }
 
     // Accurate page badge: tracks page occupying the largest visible viewport area
     val currentVisiblePage by remember {
@@ -102,29 +83,6 @@ fun PdfViewerComponent(
         }
     }
 
-    // Two-finger pinch and drag gesture state
-    val transformableState = rememberTransformableState { zoomChange, panChange, _ ->
-        val oldScale = scaleAnim.value
-        val newScale = (oldScale * zoomChange).coerceIn(1f, 4f)
-        if (newScale != oldScale) {
-            coroutineScope.launch {
-                scaleAnim.snapTo(newScale)
-                if (newScale <= 1.02f) {
-                    scaleAnim.snapTo(1f)
-                    horizontalScrollState.scrollTo(0)
-                }
-            }
-        }
-        // Pan horizontally & vertically with 2 fingers while zoomed
-        if (newScale > 1.05f) {
-            coroutineScope.launch {
-                horizontalScrollState.scrollBy(-panChange.x)
-                listState.scrollBy(-panChange.y)
-            }
-        }
-    }
-
-    val contentWidthDp = screenWidthDp * currentScale
     val isDark = ThemeManager.isDarkMode.value
 
     Box(
@@ -132,39 +90,22 @@ fun PdfViewerComponent(
             .fillMaxSize()
             .background(if (isDark) Color(0xFF0F172A) else Color(0xFFE2E8F0))
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .horizontalScroll(
-                    state = horizontalScrollState,
-                    enabled = currentScale > 1.02f
-                )
-                .transformable(state = transformableState)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onDoubleTap = {
-                            coroutineScope.launch {
-                                if (scaleAnim.value > 1.05f) {
-                                    launch { horizontalScrollState.animateScrollTo(0) }
-                                    scaleAnim.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow))
-                                } else {
-                                    val target = 2.5f
-                                    launch {
-                                        val maxScroll = ((target - 1f) * screenWidthPx).toInt()
-                                        horizontalScrollState.animateScrollTo(maxScroll / 2)
-                                    }
-                                    scaleAnim.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow))
-                                }
-                            }
-                        }
-                    )
-                }
+        ZoomableBox(
+            modifier = Modifier.fillMaxSize(),
+            minScale = 1.0f,
+            maxScale = 4.0f,
+            doubleTapScale = 2.25f,
+            onScaleChanged = { scale ->
+                isPdfZoomed = scale > 1.02f
+            },
+            onScrollY = { deltaY ->
+                listState.dispatchRawDelta(deltaY)
+            }
         ) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .width(contentWidthDp)
-                    .fillMaxHeight(),
+                userScrollEnabled = !isPdfZoomed,
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 items(
@@ -174,7 +115,7 @@ fun PdfViewerComponent(
                     PdfPageItem(
                         parser = parser,
                         pageIndex = pageIndex,
-                        scale = currentScale,
+                        scale = 1f,
                         baseWidthDp = screenWidthDp,
                         modifier = Modifier.padding(vertical = 6.dp)
                     )

@@ -1,8 +1,20 @@
 package com.doclite.app.ui.home
 
 import android.net.Uri
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,7 +78,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -152,35 +169,10 @@ fun HomeScreen(
                 otaState is OtaDownloadState.Downloading ||
                 otaState is OtaDownloadState.ReadyToInstall
             ) {
-                FloatingActionButton(
-                    onClick = onOtaIconClick,
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
-                ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        val icon = when (otaState) {
-                            is OtaDownloadState.Downloading -> Icons.Default.CloudDownload
-                            is OtaDownloadState.ReadyToInstall -> Icons.Default.InstallMobile
-                            else -> Icons.Default.Download
-                        }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = "Download Update",
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (otaState is OtaDownloadState.ReadyToInstall) Color(0xFF10B981)
-                                    else Color(0xFFFBBC05)
-                                )
-                        )
-                    }
-                }
+                LiquidGlassOtaButton(
+                    otaState = otaState,
+                    onClick = onOtaIconClick
+                )
             }
         }
     ) { innerPadding ->
@@ -494,4 +486,137 @@ private fun AboutDocLiteDialog(onDismiss: () -> Unit) {
         }
     )
 }
+
+@Composable
+private fun LiquidGlassOtaButton(
+    otaState: OtaDownloadState,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "otaPressScale"
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "otaLiquidOrb")
+    val rimAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "otaRimAngle"
+    )
+    val arrowFloatY by infiniteTransition.animateFloat(
+        initialValue = -2f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "otaArrowFloat"
+    )
+
+    val pillShape = RoundedCornerShape(28.dp)
+    val labelText = when (otaState) {
+        is OtaDownloadState.Downloading -> "${otaState.progressPercent}%"
+        is OtaDownloadState.ReadyToInstall -> "Install"
+        else -> "Update"
+    }
+    val icon = when (otaState) {
+        is OtaDownloadState.Downloading -> Icons.Default.CloudDownload
+        is OtaDownloadState.ReadyToInstall -> Icons.Default.InstallMobile
+        else -> Icons.Default.Download
+    }
+    val accentColor = when (otaState) {
+        is OtaDownloadState.ReadyToInstall -> Color(0xFF34A853)
+        else -> Color(0xFF38BDF8)
+    }
+
+    Box(
+        modifier = Modifier
+            .scale(pressScale)
+            .liquidGlass(shape = pillShape, elevation = 14.dp)
+            .clip(pillShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF0EA5E9).copy(alpha = 0.28f),
+                        Color(0xFF2563EB).copy(alpha = 0.22f),
+                        Color(0xFF10B981).copy(alpha = 0.20f)
+                    )
+                )
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    rotate(rimAngle) {
+                        drawCircle(
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    Color(0xFF4285F4),
+                                    Color(0xFF38BDF8),
+                                    Color(0xFF34A853),
+                                    Color(0xFFFBBC05),
+                                    Color(0xFF4285F4)
+                                )
+                            ),
+                            style = Stroke(width = 2.4.dp.toPx())
+                        )
+                    }
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.16f),
+                        radius = size.minDimension / 2.3f
+                    )
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = "Download Update",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .offset(y = if (otaState is OtaDownloadState.ReadyToInstall) 0.dp else arrowFloatY.dp)
+                )
+            }
+
+            Column {
+                Text(
+                    text = labelText,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = when (otaState) {
+                        is OtaDownloadState.UpdateAvailable -> "v${otaState.release.versionName}"
+                        is OtaDownloadState.Downloading -> "Downloading"
+                        is OtaDownloadState.ReadyToInstall -> "Tap to apply"
+                        else -> ""
+                    },
+                    color = accentColor,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
 

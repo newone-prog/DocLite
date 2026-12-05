@@ -353,9 +353,7 @@ fun XlsxViewerComponent(
                 },
                 onResetRequest = selectedSheetIndex,
                 onScrollY = { deltaY ->
-                    coroutineScope.launch {
-                        chartListState.scrollBy(deltaY)
-                    }
+                    chartListState.dispatchRawDelta(deltaY)
                 }
             ) {
                 LazyColumn(
@@ -405,9 +403,7 @@ fun XlsxViewerComponent(
                     },
                     onResetRequest = selectedSheetIndex,
                     onScrollY = { deltaY ->
-                        coroutineScope.launch {
-                            sheetListState.scrollBy(deltaY)
-                        }
+                        sheetListState.dispatchRawDelta(deltaY)
                     }
                 ) {
                     Column(
