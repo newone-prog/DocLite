@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.doclite.app.BuildConfig
 import com.doclite.app.R
 import com.doclite.app.model.DocumentType
 import com.doclite.app.model.RecentDocument
@@ -470,7 +471,7 @@ private fun AboutDocLiteDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "DocLite v1.0.0",
+                    text = "DocLite v${BuildConfig.VERSION_NAME}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
