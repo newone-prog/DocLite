@@ -41,6 +41,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import com.doclite.app.ui.components.LiquidGlassButton
 import com.doclite.app.ui.components.ThemeToggleButton
 import com.doclite.app.ui.components.liquidGlass
@@ -126,31 +128,6 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    if (otaState !is OtaDownloadState.Idle) {
-                        IconButton(onClick = onOtaIconClick) {
-                            Box(contentAlignment = Alignment.TopEnd) {
-                                val icon = when (otaState) {
-                                    is OtaDownloadState.Downloading -> Icons.Default.CloudDownload
-                                    is OtaDownloadState.ReadyToInstall -> Icons.Default.InstallMobile
-                                    else -> Icons.Default.Download
-                                }
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = "Download Update",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (otaState is OtaDownloadState.ReadyToInstall) Color(0xFF10B981)
-                                            else MaterialTheme.colorScheme.primary
-                                        )
-                                )
-                            }
-                        }
-                    }
                     ThemeToggleButton()
                     IconButton(onClick = { isSearchExpanded = !isSearchExpanded }) {
                         Icon(Icons.Default.Search, contentDescription = "Search Recents")
@@ -168,6 +145,42 @@ fun HomeScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
+        },
+        floatingActionButton = {
+            if (otaState is OtaDownloadState.UpdateAvailable ||
+                otaState is OtaDownloadState.Downloading ||
+                otaState is OtaDownloadState.ReadyToInstall
+            ) {
+                FloatingActionButton(
+                    onClick = onOtaIconClick,
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        val icon = when (otaState) {
+                            is OtaDownloadState.Downloading -> Icons.Default.CloudDownload
+                            is OtaDownloadState.ReadyToInstall -> Icons.Default.InstallMobile
+                            else -> Icons.Default.Download
+                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = "Download Update",
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (otaState is OtaDownloadState.ReadyToInstall) Color(0xFF10B981)
+                                    else Color(0xFFFBBC05)
+                                )
+                        )
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         Column(

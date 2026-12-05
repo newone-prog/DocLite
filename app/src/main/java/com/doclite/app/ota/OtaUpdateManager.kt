@@ -6,6 +6,8 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.core.content.FileProvider
 import com.doclite.app.BuildConfig
 import kotlinx.coroutines.CoroutineScope
@@ -102,11 +104,26 @@ object OtaUpdateManager {
         scheduler.schedule(jobInfo)
     }
 
+    fun isOnline(context: Context): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     suspend fun checkForUpdates(context: Context, showNotification: Boolean = true): OtaReleaseInfo? {
         val current = _state.value
         if (current is OtaDownloadState.Downloading || current is OtaDownloadState.ReadyToInstall) {
             return (current as? OtaDownloadState.Downloading)?.release
                 ?: (current as? OtaDownloadState.ReadyToInstall)?.release
+        }
+
+        if (!isOnline(context)) {
+            return null
         }
 
         val release = withContext(Dispatchers.IO) {
@@ -143,6 +160,14 @@ object OtaUpdateManager {
         } ?: return
 
         val appContext = context.applicationContext
+        if (!isOnline(appContext)) {
+            _state.value = OtaDownloadState.Error(
+                release,
+                "No internet connection. All document features still work offline."
+            )
+            return
+        }
+
         downloadJob?.cancel()
         downloadJob = scope.launch {
             _state.value = OtaDownloadState.Downloading(
