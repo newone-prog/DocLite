@@ -3,20 +3,31 @@ package com.doclite.app.ui.viewer.xlsx
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +48,8 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.InsertChart
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -53,6 +66,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +75,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -74,13 +92,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doclite.app.model.ExcelAlignment
 import com.doclite.app.model.ExcelCell
+import com.doclite.app.model.ExcelCellBorderSide
+import com.doclite.app.model.ExcelCellBorders
+import com.doclite.app.model.ExcelMergeRange
 import com.doclite.app.model.ExcelSheet
+import com.doclite.app.model.ExcelVerticalAlignment
 import com.doclite.app.model.ExcelWorkbookModel
 import com.doclite.app.ui.components.NativeChartComponent
 import com.doclite.app.ui.components.ZoomableBox
+import com.doclite.app.ui.components.liquidGlass
+import com.doclite.app.ui.components.rememberZoomableController
 import com.doclite.app.ui.theme.ThemeManager
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun XlsxViewerComponent(
     workbook: ExcelWorkbookModel,
@@ -381,8 +407,65 @@ fun XlsxViewerComponent(
         } else if (currentSheet != null) {
             val horizontalScrollState = rememberScrollState()
             val sheetListState = rememberLazyListState()
-            var isGridZoomed by remember { mutableStateOf(false) }
+            var targetZoom by remember(selectedSheetIndex) { mutableFloatStateOf(1f) }
+            val animatedZoom by animateFloatAsState(
+                targetValue = targetZoom,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "excelGridZoom"
+            )
             val maxCols = currentSheet.maxColumns.coerceAtLeast(1)
+
+            // Compute exact Excel column widths (from <cols>, or smart auto-fit) scaled by zoom
+            val baseColWidthsDp = remember(currentSheet, maxCols) {
+                val mergedOriginCols = currentSheet.mergedRanges.map { it.startRow to it.startCol }.toSet()
+                List(maxCols) { c ->
+                    val explicit = currentSheet.columnWidthsDp[c]
+                    if (explicit != null) {
+                        explicit.dp
+                    } else {
+                        var maxLen = 4
+                        currentSheet.rows.forEach { row ->
+                            val cell = row.cells.firstOrNull { it.columnIndex == c }
+                            if (cell != null && (row.rowIndex to c) !in mergedOriginCols) {
+                                maxLen = maxOf(maxLen, cell.value.length.coerceAtMost(28))
+                            }
+                        }
+                        (maxLen * 7.6f + 22f).coerceIn(68f, 240f).dp
+                    }
+                }
+            }
+            val colWidthsDp = baseColWidthsDp.map { it * animatedZoom }
+            val rowHeaderWidthDp = (48f * animatedZoom).coerceIn(16f, 96f).dp
+            val colHeaderHeightDp = (28f * animatedZoom).coerceIn(12f, 56f).dp
+            val headerFontSp = (12f * animatedZoom).coerceIn(5f, 22f).sp
+            val rowNumFontSp = (11f * animatedZoom).coerceIn(5f, 20f).sp
+            val cellPadH = (6f * animatedZoom).coerceIn(1.5f, 12f).dp
+            val cellPadV = (3f * animatedZoom).coerceIn(1f, 8f).dp
+
+            // Precompute merge lookups for O(1) cell rendering
+            val mergeCoverMap = remember(currentSheet) {
+                buildMap<Pair<Int, Int>, ExcelMergeRange> {
+                    currentSheet.mergedRanges.forEach { range ->
+                        for (r in range.startRow..range.endRow) {
+                            for (c in range.startCol..range.endCol) {
+                                put(r to c, range)
+                            }
+                        }
+                    }
+                }
+            }
+            val mergeOriginCellMap = remember(currentSheet) {
+                val rowMap = currentSheet.rows.associateBy { it.rowIndex }
+                buildMap<ExcelMergeRange, ExcelCell?> {
+                    currentSheet.mergedRanges.forEach { range ->
+                        val cell = rowMap[range.startRow]?.cells?.firstOrNull { it.columnIndex == range.startCol }
+                        put(range, cell)
+                    }
+                }
+            }
+
+            val sheetBaseBg = if (isDark) rowEvenBg else Color.White
+            val gridLineColor = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
 
             LaunchedEffect(sheetMatches, activeMatchIndex) {
                 val match = sheetMatches.getOrNull(activeMatchIndex)
@@ -392,99 +475,146 @@ fun XlsxViewerComponent(
                 }
             }
 
-            Box(modifier = Modifier.weight(1f)) {
-                ZoomableBox(
-                    modifier = Modifier.fillMaxSize(),
-                    minScale = 1.0f,
-                    maxScale = 4.0f,
-                    doubleTapScale = 2.0f,
-                    onScaleChanged = { scale ->
-                        isGridZoomed = scale > 1.02f
-                    },
-                    onResetRequest = selectedSheetIndex,
-                    onScrollY = { deltaY ->
-                        sheetListState.dispatchRawDelta(deltaY)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                if (pressedCount >= 2) {
+                                    val zoomChange = event.calculateZoom()
+                                    if (zoomChange != 1f) {
+                                        targetZoom = (targetZoom * zoomChange).coerceIn(0.1f, 2.0f)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
                     }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .horizontalScroll(state = horizontalScrollState)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .horizontalScroll(
-                                state = horizontalScrollState,
-                                enabled = !isGridZoomed
-                            )
-                    ) {
-                        // Header Letters Row: A, B, C...
-                        Row(modifier = Modifier.background(headerBg)) {
-                            // Empty top-left corner
+                    // Header Letters Row: A, B, C...
+                    Row(modifier = Modifier.background(headerBg)) {
+                        // Empty top-left corner
+                        Box(
+                            modifier = Modifier
+                                .width(rowHeaderWidthDp)
+                                .height(colHeaderHeightDp)
+                                .border(0.5.dp, borderCol),
+                            contentAlignment = Alignment.Center
+                        ) {}
+
+                        for (c in 0 until maxCols) {
+                            val colName = getColumnName(c)
                             Box(
                                 modifier = Modifier
-                                    .width(48.dp)
-                                    .height(28.dp)
+                                    .width(colWidthsDp[c])
+                                    .height(colHeaderHeightDp)
                                     .border(0.5.dp, borderCol),
                                 contentAlignment = Alignment.Center
-                            ) {}
+                            ) {
+                                Text(
+                                    text = colName,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = headerFontSp,
+                                    color = headerText,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
 
-                            for (c in 0 until maxCols) {
-                                val colName = getColumnName(c)
+                    // Sheet Data Rows (Virtualized LazyColumn)
+                    LazyColumn(
+                        state = sheetListState,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        items(currentSheet.rows, key = { it.rowIndex }) { row ->
+                            val rowHeightDp = ((row.heightPt ?: currentSheet.defaultRowHeightPt) * 1.45f * animatedZoom)
+                                .coerceIn(10f, 360f).dp
+
+                            Row(
+                                modifier = Modifier
+                                    .height(IntrinsicSize.Min)
+                                    .background(sheetBaseBg)
+                            ) {
+                                // Row index cell
                                 Box(
                                     modifier = Modifier
-                                        .width(110.dp)
-                                        .height(28.dp)
+                                        .width(rowHeaderWidthDp)
+                                        .fillMaxHeight()
+                                        .heightIn(min = rowHeightDp)
+                                        .background(headerBg)
                                         .border(0.5.dp, borderCol),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = colName,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = headerText
+                                        text = row.rowIndex.toString(),
+                                        fontSize = rowNumFontSp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = headerText,
+                                        maxLines = 1
                                     )
                                 }
-                            }
-                        }
-
-                        // Sheet Data Rows (Virtualized LazyColumn)
-                        LazyColumn(
-                            state = sheetListState,
-                            userScrollEnabled = !isGridZoomed,
-                            modifier = Modifier.weight(1f, fill = false)
-                        ) {
-                            items(currentSheet.rows, key = { it.rowIndex }) { row ->
-                                Row(
-                                    modifier = Modifier.background(
-                                        if (row.rowIndex % 2 == 1) rowEvenBg else rowOddBg
-                                    )
-                                ) {
-                                    // Row index cell
-                                    Box(
-                                        modifier = Modifier
-                                            .width(48.dp)
-                                            .height(34.dp)
-                                            .background(headerBg)
-                                            .border(0.5.dp, borderCol),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = row.rowIndex.toString(),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = headerText
-                                        )
-                                    }
 
                                     // Row cells mapped by column index
                                     val cellMap = remember(row) {
                                         row.cells.associateBy { it.columnIndex }
                                     }
 
-                                    for (c in 0 until maxCols) {
-                                        val cell = cellMap[c]
-                                        val isSelected = activeCell?.reference == cell?.reference && cell != null
-                                        val cellVal = cell?.value.orEmpty()
-                                        val isMatch = searchQuery.isNotBlank() && cellVal.contains(searchQuery, ignoreCase = true)
+                                    var c = 0
+                                    while (c < maxCols) {
+                                        val merge = mergeCoverMap[row.rowIndex to c]
+                                        val isMergeOrigin = merge != null && merge.startRow == row.rowIndex && merge.startCol == c
+                                        val isMergeContinuationRow = merge != null && merge.startRow < row.rowIndex && merge.startCol == c
+                                        val spanEndCol = merge?.endCol?.coerceAtMost(maxCols - 1) ?: c
 
-                                        // Resolve alignment
+                                        var spanWidthDp = 0.dp
+                                        for (k in c..spanEndCol) {
+                                            spanWidthDp += colWidthsDp[k]
+                                        }
+
+                                        val cell = if (isMergeContinuationRow) null else cellMap[c]
+                                        val originCell = if (isMergeContinuationRow) mergeOriginCellMap[merge] else cell
+
+                                        val isSelected = activeCell?.reference == cell?.reference && cell != null
+                                        val cellVal = if (isMergeContinuationRow) "" else cell?.value.orEmpty()
+                                        val isMatch = !isMergeContinuationRow && searchQuery.isNotBlank() &&
+                                            cellVal.contains(searchQuery, ignoreCase = true)
+
+                                        val parsedBgColor = parseHexColorOrNull(originCell?.backgroundColorHex)
+                                        val cellBgColor = when {
+                                            isSelected -> if (isDark) Color(0xFF064E3B) else Color(0xFFD1FAE5)
+                                            isMatch -> if (isDark) Color(0xFF713F12) else Color(0xFFFEF08A)
+                                            parsedBgColor != null -> parsedBgColor
+                                            else -> Color.Transparent
+                                        }
+
+                                        val effectiveDefaultText = if (parsedBgColor != null) {
+                                            val lum = 0.299f * parsedBgColor.red + 0.587f * parsedBgColor.green + 0.114f * parsedBgColor.blue
+                                            if (lum < 0.45f) Color.White else Color(0xFF0F172A)
+                                        } else {
+                                            defaultCellText
+                                        }
+
+                                        val rawTextColor = parseHexColorOrNull(cell?.colorHex)
+                                        val cellTextColor = when {
+                                            rawTextColor == null -> effectiveDefaultText
+                                            isDark && parsedBgColor == null -> {
+                                                val lum = 0.299f * rawTextColor.red + 0.587f * rawTextColor.green + 0.114f * rawTextColor.blue
+                                                if (lum < 0.35f) defaultCellText else rawTextColor
+                                            }
+                                            else -> rawTextColor
+                                        }
+
+                                        // Horizontal + Vertical alignment (9-way MS Excel alignment)
                                         val textAlign = when (cell?.alignment) {
                                             ExcelAlignment.CENTER -> TextAlign.Center
                                             ExcelAlignment.RIGHT -> TextAlign.End
@@ -492,66 +622,80 @@ fun XlsxViewerComponent(
                                             else -> if (cell?.isNumeric == true) TextAlign.End else TextAlign.Start
                                         }
 
-                                        val contentAlignment = when (cell?.alignment) {
-                                            ExcelAlignment.CENTER -> Alignment.Center
-                                            ExcelAlignment.RIGHT -> Alignment.CenterEnd
-                                            ExcelAlignment.JUSTIFY -> Alignment.CenterStart
-                                            else -> if (cell?.isNumeric == true) Alignment.CenterEnd else Alignment.CenterStart
-                                        }
+                                        val contentAlignment = resolveExcelAlignment(
+                                            horizontal = cell?.alignment ?: if (cell?.isNumeric == true) ExcelAlignment.RIGHT else ExcelAlignment.LEFT,
+                                            vertical = cell?.verticalAlignment ?: ExcelVerticalAlignment.BOTTOM
+                                        )
 
                                         val fontStyle = if (cell?.isItalic == true) FontStyle.Italic else FontStyle.Normal
-                                        val fontWeight = if (cell?.isBold == true || cell?.isHeader == true) FontWeight.Bold else FontWeight.Normal
+                                        val fontWeight = if (cell?.isBold == true) FontWeight.Bold else FontWeight.Normal
                                         val textDecoration = if (cell?.isUnderline == true) TextDecoration.Underline else null
+                                        val fontSizeSp = ((cell?.fontSizeSp ?: 11f) * 1.1f * animatedZoom).coerceIn(4.5f, 44f).sp
 
-                                        val cellColor = if (cell?.colorHex != null) {
-                                            try {
-                                                Color(android.graphics.Color.parseColor("#" + cell.colorHex))
-                                            } catch (_: Exception) {
-                                                defaultCellText
-                                            }
-                                        } else defaultCellText
+                                        val borders = originCell?.borders
+                                        val skipTopBorder = isMergeContinuationRow
+                                        val skipBottomBorder = merge != null && row.rowIndex < merge.endRow
 
                                         Box(
                                             modifier = Modifier
-                                                .width(110.dp)
-                                                .height(34.dp)
-                                                .border(
-                                                    width = if (isSelected) 2.dp else 0.5.dp,
-                                                    color = if (isSelected) Color(0xFF059669) else borderCol
-                                                )
-                                                .background(
-                                                    when {
-                                                        isSelected -> if (isDark) Color(0xFF064E3B) else Color(0xFFD1FAE5)
-                                                        isMatch -> if (isDark) Color(0xFF713F12) else Color(0xFFFEF08A)
-                                                        else -> Color.Transparent
-                                                    }
-                                                )
-                                                .clickable {
-                                                    if (cell != null) {
-                                                        activeCell = cell
-                                                        onCellClicked(cell)
+                                                .width(spanWidthDp)
+                                                .fillMaxHeight()
+                                                .heightIn(min = rowHeightDp)
+                                                .background(cellBgColor)
+                                                .drawBehind {
+                                                    if (isSelected) {
+                                                        val sw = 2.dp.toPx()
+                                                        drawRect(
+                                                            color = Color(0xFF059669),
+                                                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = sw)
+                                                        )
                                                     } else {
-                                                        activeCell = ExcelCell(
-                                                            columnIndex = c,
-                                                            reference = "${getColumnName(c)}${row.rowIndex}",
-                                                            value = ""
+                                                        drawExcelBorders(
+                                                            borders = borders,
+                                                            defaultGridColor = gridLineColor,
+                                                            skipTop = skipTopBorder,
+                                                            skipBottom = skipBottomBorder
                                                         )
                                                     }
                                                 }
-                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        if (cell != null) {
+                                                            activeCell = cell
+                                                            onCellClicked(cell)
+                                                        } else if (originCell != null) {
+                                                            activeCell = originCell
+                                                            onCellClicked(originCell)
+                                                        } else {
+                                                            activeCell = ExcelCell(
+                                                                columnIndex = c,
+                                                                reference = "${getColumnName(c)}${row.rowIndex}",
+                                                                value = ""
+                                                            )
+                                                        }
+                                                    },
+                                                    onDoubleClick = {
+                                                        targetZoom = if (targetZoom > 1.05f) 1f else 2f
+                                                    }
+                                                )
+                                                .padding(horizontal = cellPadH, vertical = cellPadV),
                                             contentAlignment = contentAlignment
                                         ) {
-                                            Text(
-                                                text = cellVal,
-                                                fontSize = 12.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                textAlign = textAlign,
-                                                fontWeight = fontWeight,
-                                                fontStyle = fontStyle,
-                                                textDecoration = textDecoration,
-                                                color = cellColor
-                                            )
+                                            if (cellVal.isNotEmpty()) {
+                                                Text(
+                                                    text = cellVal,
+                                                    fontSize = fontSizeSp,
+                                                    softWrap = cell?.wrapText == true || isMergeOrigin,
+                                                    maxLines = if (cell?.wrapText == true || isMergeOrigin) Int.MAX_VALUE else 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = textAlign,
+                                                    fontWeight = fontWeight,
+                                                    fontStyle = fontStyle,
+                                                    textDecoration = textDecoration,
+                                                    color = cellTextColor,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
 
                                             // Discrete green formula indicator dot
                                             if (cell?.formula != null) {
@@ -563,10 +707,59 @@ fun XlsxViewerComponent(
                                                 )
                                             }
                                         }
+
+                                        c = spanEndCol + 1
                                     }
                                 }
                             }
                         }
+                    }
+
+                // Floating Spreadsheet Zoom Controls (- | 100% | +)
+                val zoomPercent = (targetZoom * 100).roundToInt()
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                        .liquidGlass(shape = RoundedCornerShape(24.dp), elevation = 10.dp)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(
+                        onClick = { targetZoom = (targetZoom - 0.25f).coerceIn(0.1f, 2.0f) },
+                        enabled = targetZoom > 0.11f,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ZoomOut,
+                            contentDescription = "Zoom Out",
+                            tint = if (targetZoom > 0.11f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = "$zoomPercent%",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { targetZoom = 1f }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                    IconButton(
+                        onClick = { targetZoom = (targetZoom + 0.25f).coerceIn(0.1f, 2.0f) },
+                        enabled = targetZoom < 1.99f,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ZoomIn,
+                            contentDescription = "Zoom In",
+                            tint = if (targetZoom < 1.99f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -750,4 +943,97 @@ private fun getColumnName(index: Int): String {
         num = (num / 26) - 1
     }
     return sb.toString()
+}
+
+private fun parseHexColorOrNull(hex: String?): Color? {
+    if (hex.isNullOrBlank()) return null
+    return try {
+        Color(android.graphics.Color.parseColor("#${hex.trimStart('#')}"))
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+private fun resolveExcelAlignment(
+    horizontal: ExcelAlignment,
+    vertical: ExcelVerticalAlignment
+): Alignment {
+    return when (vertical) {
+        ExcelVerticalAlignment.TOP -> when (horizontal) {
+            ExcelAlignment.CENTER -> Alignment.TopCenter
+            ExcelAlignment.RIGHT -> Alignment.TopEnd
+            else -> Alignment.TopStart
+        }
+        ExcelVerticalAlignment.CENTER -> when (horizontal) {
+            ExcelAlignment.CENTER -> Alignment.Center
+            ExcelAlignment.RIGHT -> Alignment.CenterEnd
+            else -> Alignment.CenterStart
+        }
+        ExcelVerticalAlignment.BOTTOM -> when (horizontal) {
+            ExcelAlignment.CENTER -> Alignment.BottomCenter
+            ExcelAlignment.RIGHT -> Alignment.BottomEnd
+            else -> Alignment.BottomStart
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawExcelBorders(
+    borders: ExcelCellBorders?,
+    defaultGridColor: Color,
+    skipTop: Boolean,
+    skipBottom: Boolean
+) {
+    fun strokeWidthPx(side: ExcelCellBorderSide?): Float {
+        return when (side?.style) {
+            "medium" -> 1.8.dp.toPx()
+            "thick" -> 2.6.dp.toPx()
+            "double" -> 2.0.dp.toPx()
+            "thin", "dashed", "dotted", "hair" -> 1.0.dp.toPx()
+            else -> 0.5.dp.toPx()
+        }
+    }
+
+    fun sideColor(side: ExcelCellBorderSide?): Color {
+        return if (side != null) {
+            parseHexColorOrNull(side.colorHex) ?: Color(0xFF0F172A)
+        } else {
+            defaultGridColor
+        }
+    }
+
+    val w = size.width
+    val h = size.height
+
+    if (!skipTop) {
+        val topSide = borders?.top
+        drawLine(
+            color = sideColor(topSide),
+            start = Offset(0f, 0f),
+            end = Offset(w, 0f),
+            strokeWidth = strokeWidthPx(topSide)
+        )
+    }
+    if (!skipBottom) {
+        val bottomSide = borders?.bottom
+        drawLine(
+            color = sideColor(bottomSide),
+            start = Offset(0f, h),
+            end = Offset(w, h),
+            strokeWidth = strokeWidthPx(bottomSide)
+        )
+    }
+    val leftSide = borders?.left
+    drawLine(
+        color = sideColor(leftSide),
+        start = Offset(0f, 0f),
+        end = Offset(0f, h),
+        strokeWidth = strokeWidthPx(leftSide)
+    )
+    val rightSide = borders?.right
+    drawLine(
+        color = sideColor(rightSide),
+        start = Offset(w, 0f),
+        end = Offset(w, h),
+        strokeWidth = strokeWidthPx(rightSide)
+    )
 }

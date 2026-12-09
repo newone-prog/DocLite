@@ -27,9 +27,44 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+class ZoomableController internal constructor() {
+    var currentScale by mutableFloatStateOf(1f)
+        internal set
+
+    internal var onAnimateToScale: ((Float) -> Unit)? = null
+    internal var minScale: Float = 1f
+    internal var maxScale: Float = 4f
+    internal var doubleTapScale: Float = 2f
+
+    fun zoomIn(step: Float = 0.25f) {
+        val next = (currentScale + step).coerceIn(minScale, maxScale)
+        onAnimateToScale?.invoke(next)
+    }
+
+    fun zoomOut(step: Float = 0.25f) {
+        val next = (currentScale - step).coerceIn(minScale, maxScale)
+        onAnimateToScale?.invoke(if (minScale >= 1f && next <= 1.05f) 1f else next)
+    }
+
+    fun reset() {
+        onAnimateToScale?.invoke(1f)
+    }
+
+    fun toggleDoubleTap() {
+        val target = if (currentScale > 1.05f) 1f else doubleTapScale
+        onAnimateToScale?.invoke(target)
+    }
+}
+
+@Composable
+fun rememberZoomableController(): ZoomableController {
+    return remember { ZoomableController() }
+}
 
 /**
  * Universal, high-performance Zoomable container for documents, slides, sheets, and PDFs.
@@ -49,6 +84,7 @@ fun ZoomableBox(
     minScale: Float = 1.0f,
     maxScale: Float = 4.0f,
     doubleTapScale: Float = 2.5f,
+    controller: ZoomableController? = null,
     onScaleChanged: ((Float) -> Unit)? = null,
     onResetRequest: Any? = null,
     onScrollY: ((Float) -> Unit)? = null,
@@ -60,12 +96,17 @@ fun ZoomableBox(
     var activeAnimationJob by remember { mutableStateOf<Job?>(null) }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
 
+    LaunchedEffect(scale) {
+        controller?.currentScale = scale
+    }
+
     // Reset zoom when requested (e.g., when slide/page/sheet changes)
     LaunchedEffect(onResetRequest) {
-        if (scale > 1.01f || offset != Offset.Zero) {
+        if (abs(scale - 1f) > 0.01f || offset != Offset.Zero) {
             activeAnimationJob?.cancel()
             scale = 1f
             offset = Offset.Zero
+            controller?.currentScale = 1f
             onScaleChanged?.invoke(1f)
         }
     }
@@ -93,16 +134,56 @@ fun ZoomableBox(
             )
         }
 
+        fun animateScaleTo(targetScale: Float, focalOffset: Offset? = null) {
+            activeAnimationJob?.cancel()
+            activeAnimationJob = coroutineScope.launch {
+                val startScale = scale
+                val startOffset = offset
+                val clampedTarget = targetScale.coerceIn(minScale, maxScale)
+                val targetOffset = if (clampedTarget <= 1.01f) {
+                    Offset.Zero
+                } else if (focalOffset != null) {
+                    val center = Offset(widthPx / 2f, heightPx / 2f)
+                    val diff = center - focalOffset
+                    clampOffset(diff * (clampedTarget - 1f), clampedTarget)
+                } else {
+                    val ratio = if (startScale > 0.01f) clampedTarget / startScale else 1f
+                    clampOffset(startOffset * ratio, clampedTarget)
+                }
+
+                animate(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                ) { fraction, _ ->
+                    scale = startScale + (clampedTarget - startScale) * fraction
+                    offset = Offset(
+                        x = startOffset.x + (targetOffset.x - startOffset.x) * fraction,
+                        y = startOffset.y + (targetOffset.y - startOffset.y) * fraction
+                    )
+                    controller?.currentScale = scale
+                    onScaleChanged?.invoke(scale)
+                }
+            }
+        }
+
+        if (controller != null) {
+            controller.minScale = minScale
+            controller.maxScale = maxScale
+            controller.doubleTapScale = doubleTapScale
+            controller.onAnimateToScale = { target -> animateScaleTo(target) }
+        }
+
         val transformableState = rememberTransformableState { zoomChange, panChange, _ ->
             activeAnimationJob?.cancel()
-            val oldScale = scale
+            val oldScale = if (scale < 0.05f && zoomChange > 1f) 0.05f else scale
             val newScale = (oldScale * zoomChange).coerceIn(minScale, maxScale)
 
             if (newScale <= 1.01f) {
-                scale = 1f
+                scale = if (minScale >= 1f) 1f else newScale
                 offset = Offset.Zero
             } else {
-                val scaleRatio = newScale / oldScale
+                val scaleRatio = if (oldScale > 0.01f) newScale / oldScale else 1f
                 val rawOffset = (offset * scaleRatio) + panChange
                 val clamped = clampOffset(rawOffset, newScale)
 
@@ -118,6 +199,7 @@ fun ZoomableBox(
                 offset = clamped
             }
             onScaleChanged?.invoke(scale)
+            controller?.currentScale = scale
         }
 
         val sizeModifier = if (constraints.hasBoundedHeight) {
