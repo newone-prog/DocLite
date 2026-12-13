@@ -30,12 +30,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.FormatAlignJustify
-import androidx.compose.material.icons.filled.FormatAlignLeft
-import androidx.compose.material.icons.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
@@ -55,8 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -77,6 +80,10 @@ import com.doclite.app.model.WordDocumentModel
 import com.doclite.app.model.WordElement
 import com.doclite.app.model.WordRun
 import com.doclite.app.ui.components.NativeChartComponent
+import com.doclite.app.ui.components.ExpressiveArrowNudge
+import com.doclite.app.ui.components.ExpressiveBlueprintGrid
+import com.doclite.app.ui.components.ExpressiveHeroTile
+import com.doclite.app.ui.components.NudgeArrowDirection
 import com.doclite.app.ui.components.ZoomableBox
 import com.doclite.app.ui.components.liquidGlass
 import kotlinx.coroutines.launch
@@ -234,6 +241,15 @@ fun DocxViewerComponent(
         }
 
         if (ExperimentLabsManager.adaptiveReadingModeEnabled) {
+            val viewerContext = androidx.compose.ui.platform.LocalContext.current
+            var showReaderNudge by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                if (!readerSettings.enabled && ExperimentLabsManager.shouldShowReaderNudge(viewerContext)) {
+                    showReaderNudge = true
+                    ExperimentLabsManager.recordReaderNudgeShown(viewerContext)
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -242,43 +258,73 @@ fun DocxViewerComponent(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                AnimatedVisibility(visible = showReaderNudge && !showReaderControls && !readerSettings.enabled) {
+                    ExpressiveArrowNudge(
+                        message = "Give your eye Comfortable Reading",
+                        icon = Icons.Default.AutoStories,
+                        accent = Color(0xFF34A853),
+                        arrowDirection = NudgeArrowDirection.BOTTOM_RIGHT,
+                        onAction = {
+                            showReaderNudge = false
+                            ExperimentLabsManager.markReaderUsed(viewerContext)
+                            readerSettings = readerSettings.copy(enabled = true)
+                            showReaderControls = true
+                        },
+                        onDismiss = { showReaderNudge = false }
+                    )
+                }
+
                 AnimatedVisibility(visible = showReaderControls) {
                     AdaptiveReadingPanel(
                         settings = readerSettings,
-                        onUpdate = { readerSettings = it.copy(enabled = true) },
+                        onUpdate = {
+                            ExperimentLabsManager.markReaderUsed(viewerContext)
+                            readerSettings = it.copy(enabled = true)
+                        },
                         onReset = { readerSettings = AdaptiveReadingSettings(enabled = false) },
                         onClose = { showReaderControls = false }
                     )
                 }
 
-                Row(
+                // M3 Expressive + Soft Liquid Glass Reader FAB
+                Surface(
+                    shape = CircleShape,
                     modifier = Modifier
-                        .liquidGlass(shape = RoundedCornerShape(24.dp), elevation = 10.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .liquidGlass(shape = CircleShape, elevation = 12.dp)
+                        .clip(CircleShape)
                         .clickable {
+                            showReaderNudge = false
+                            ExperimentLabsManager.markReaderUsed(viewerContext)
                             if (!readerSettings.enabled) {
                                 readerSettings = readerSettings.copy(enabled = true)
                                 showReaderControls = true
                             } else {
                                 showReaderControls = !showReaderControls
                             }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        },
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoStories,
-                        contentDescription = "Adaptive Reading Mode",
-                        tint = if (readerSettings.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (readerSettings.enabled) "Reader On" else "Reader",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (readerSettings.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ExpressiveHeroTile(
+                            size = 30.dp,
+                            bgColor = if (readerSettings.enabled) Color(0xFF34A853) else MaterialTheme.colorScheme.primary,
+                            shape = CircleShape,
+                            icon = Icons.Default.AutoStories,
+                            iconTint = Color.White,
+                            useScallopBadge = true
+                        )
+                        Text(
+                            text = if (readerSettings.enabled) "Reader On" else "Reader",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (readerSettings.enabled) Color(0xFF34A853) else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }
@@ -293,6 +339,15 @@ private fun AdaptiveReadingPanel(
     onReset: () -> Unit,
     onClose: () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val headerGradient = if (isDark) {
+        listOf(Color(0xFF0E2921), Color(0xFF13333E))
+    } else {
+        listOf(Color(0xFFD8FBE1), Color(0xFFD5F0FF))
+    }
+    val headerInk = if (isDark) Color(0xFFB7F7CE) else Color(0xFF0B5D3B)
+    val gridColor = if (isDark) Color.White.copy(alpha = 0.06f) else headerInk.copy(alpha = 0.08f)
+
     val bgSwatches = listOf<Pair<String, Color?>>(
         "Auto" to null,
         "Paper" to Color(0xFFFFFFFF),
@@ -310,142 +365,338 @@ private fun AdaptiveReadingPanel(
         "Mint" to Color(0xFFA7F3D0)
     )
 
-    Column(
+    Surface(
+        shape = RoundedCornerShape(26.dp),
         modifier = Modifier
-            .widthIn(max = 330.dp)
-            .liquidGlass(shape = RoundedCornerShape(20.dp), elevation = 14.dp)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .widthIn(max = 342.dp)
+            .liquidGlass(shape = RoundedCornerShape(26.dp), elevation = 16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Adaptive Reading", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onReset) {
-                    Text("Reset", fontSize = 12.sp)
-                }
-                IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-
-        // Font size + Bold row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Size", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
-                TextButton(onClick = { onUpdate(settings.copy(fontSizeSp = (settings.fontSizeSp - 2f).coerceAtLeast(12f))) }) {
-                    Text("A-", fontWeight = FontWeight.Bold)
-                }
-                Text("${settings.fontSizeSp.toInt()}sp", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = { onUpdate(settings.copy(fontSizeSp = (settings.fontSizeSp + 2f).coerceAtMost(28f))) }) {
-                    Text("A+", fontWeight = FontWeight.Bold)
-                }
-            }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // M3 Expressive Blueprint Header
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (settings.forceBold) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                    .clickable { onUpdate(settings.copy(forceBold = !settings.forceBold)) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .fillMaxWidth()
+                    .background(Brush.linearGradient(headerGradient))
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
             ) {
-                Icon(Icons.Default.FormatBold, contentDescription = "Bold", modifier = Modifier.size(18.dp))
-            }
-        }
-
-        // Font style + Alignment row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ReaderFontStyle.entries.forEach { style ->
-                    val selected = settings.fontStyle == style
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                            .clickable { onUpdate(settings.copy(fontStyle = style)) }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                    ) {
-                        Text(style.label, fontSize = 11.sp, fontFamily = style.family, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                val aligns = listOf(
-                    WordAlignment.LEFT to Icons.Default.FormatAlignLeft,
-                    WordAlignment.CENTER to Icons.Default.FormatAlignCenter,
-                    WordAlignment.RIGHT to Icons.Default.FormatAlignRight,
-                    WordAlignment.JUSTIFY to Icons.Default.FormatAlignJustify
+                ExpressiveBlueprintGrid(
+                    lineColor = gridColor,
+                    modifier = Modifier.matchParentSize()
                 )
-                aligns.forEach { (al, ic) ->
-                    val selected = settings.alignment == al
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                            .clickable { onUpdate(settings.copy(alignment = if (selected) null else al)) }
-                            .padding(5.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(ic, contentDescription = al.name, modifier = Modifier.size(16.dp))
+                        ExpressiveHeroTile(
+                            size = 36.dp,
+                            bgColor = Color(0xFF34A853),
+                            shape = RoundedCornerShape(12.dp),
+                            icon = Icons.Default.AutoStories,
+                            iconTint = Color.White,
+                            useScallopBadge = true
+                        )
+                        Column {
+                            Text(
+                                text = "Adaptive Reader",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = headerInk
+                            )
+                            Text(
+                                text = "Comfort styling • Non-destructive",
+                                fontSize = 10.5.sp,
+                                color = headerInk.copy(alpha = 0.78f)
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = headerInk.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onReset() }
+                        ) {
+                            Text(
+                                text = "Reset",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = headerInk,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = headerInk.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable { onClose() }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = headerInk,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // Font Color
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Text", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.width(34.dp))
-            fontSwatches.forEach { (label, col) ->
-                val selected = settings.fontColor == col
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(col ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
-                        .border(if (selected) 2.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                        .clickable { onUpdate(settings.copy(fontColor = col)) },
-                    contentAlignment = Alignment.Center
+            // Controls Body
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Font size + Bold row
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (col == null) Text("A", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onUpdate(settings.copy(fontSizeSp = (settings.fontSizeSp - 2f).coerceAtLeast(12f))) }
+                            ) {
+                                Text(
+                                    text = "A-",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                )
+                            }
+                            Text(
+                                text = "${settings.fontSizeSp.toInt()}sp",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onUpdate(settings.copy(fontSizeSp = (settings.fontSizeSp + 2f).coerceAtMost(28f))) }
+                            ) {
+                                Text(
+                                    text = "A+",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = if (settings.forceBold) Color(0xFF4285F4) else MaterialTheme.colorScheme.surface,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onUpdate(settings.copy(forceBold = !settings.forceBold)) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.FormatBold,
+                                    contentDescription = "Bold",
+                                    tint = if (settings.forceBold) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Bold",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (settings.forceBold) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-        }
 
-        // Background Color
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Bg", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.width(34.dp))
-            bgSwatches.forEach { (_, col) ->
-                val selected = settings.backgroundColor == col
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(col ?: MaterialTheme.colorScheme.surfaceVariant)
-                        .border(if (selected) 2.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                        .clickable { onUpdate(settings.copy(backgroundColor = col)) },
-                    contentAlignment = Alignment.Center
+                // Font style + Alignment row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (col == null) Text("A", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        ReaderFontStyle.entries.forEach { style ->
+                            val selected = settings.fontStyle == style
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) Color(0xFF34A853) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onUpdate(settings.copy(fontStyle = style)) }
+                            ) {
+                                Text(
+                                    text = style.label,
+                                    fontSize = 11.sp,
+                                    fontFamily = style.family,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            val aligns = listOf(
+                                WordAlignment.LEFT to Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                WordAlignment.CENTER to Icons.Default.FormatAlignCenter,
+                                WordAlignment.RIGHT to Icons.AutoMirrored.Filled.FormatAlignRight,
+                                WordAlignment.JUSTIFY to Icons.Default.FormatAlignJustify
+                            )
+                            aligns.forEach { (al, ic) ->
+                                val selected = settings.alignment == al
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) Color(0xFF4285F4) else Color.Transparent)
+                                        .clickable { onUpdate(settings.copy(alignment = if (selected) null else al)) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        ic,
+                                        contentDescription = al.name,
+                                        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Font Color Swatches
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Text",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.width(34.dp)
+                    )
+                    fontSwatches.forEach { (_, col) ->
+                        val selected = settings.fontColor == col
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(col ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f))
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                    shape = CircleShape
+                                )
+                                .clickable { onUpdate(settings.copy(fontColor = col)) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (col == null) {
+                                Text("A", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                            } else if (selected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = if (col.luminance() > 0.5f) Color.Black else Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Background Color Swatches
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Bg",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.width(34.dp)
+                    )
+                    bgSwatches.forEach { (_, col) ->
+                        val selected = settings.backgroundColor == col
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(col ?: MaterialTheme.colorScheme.surfaceVariant)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                    shape = CircleShape
+                                )
+                                .clickable { onUpdate(settings.copy(backgroundColor = col)) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (col == null) {
+                                Text("A", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                            } else if (selected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = if (col.luminance() > 0.5f) Color.Black else Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

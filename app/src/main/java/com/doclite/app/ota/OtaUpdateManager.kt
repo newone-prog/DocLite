@@ -128,18 +128,16 @@ object OtaUpdateManager {
 
     private fun builtInReleaseNotes(versionName: String): String = """
         ### New Features
-        - Experiment Labs (Beta): Opt-in preview hub for upcoming offline tools with a one-time welcome guide
-        - Dual Document Split-Screen: View and compare multiple documents side-by-side or stacked with resizable panes, including files shared from WhatsApp, Telegram, and Gmail
-        - Adaptive Reading Mode: Customize font size, font style, alignment, bold text, text color, and Light/Sepia/Dark themes for Word and Text files without editing the original file
-        - Smart Document Recovery: Detects true file formats via magic bytes, repairs damaged Office ZIP/XML archives, and recovers styles, colors, tables, images, charts, and formulas
-        - External App Document Caching: Locally caches files opened from WhatsApp, Gmail, and Telegram so they reopen reliably from Recents with 7-day auto-cleanup
-        - What's New & M3 Expressive OTA UI: Structured release highlights after every update and a redesigned OTA downloader
+        - Material 3 Expressive Home Makeover: Redesigned Home screen with scalloped app badge, blueprint-grid Open Document hero card, 2x2 format tiles, and color-coded pill filter chips
+        - Dark Mode Purple-Black Gradient & Grain: Deep black and dark purple Gaussian-blurred gradient with subtle film-grain noise on the Dark Mode Home screen
+        - Soft Liquid Glass Recents & Menus: Redesigned Recent Documents cards with scalloped format badges and Liquid Glass action pills, plus M3 Expressive 3-dots menus
+        - M3 Expressive Document Nav Bar & Adaptive Reader: Redesigned document top bar with tonal Back pill and upgraded Adaptive Reader controls with blueprint header and wavy-clean pills
+        - Unified M3 Expressive OTA Screen: Seamless full-screen OTA downloader with rotating scalloped centerpiece, wavy download progress bar, and trust chips
 
         ### Bug Fixes
-        - Fixed "Cannot open text stream" error when reopening external-app documents from Recent Documents after temporary permissions expire
-        - Fixed opening severely corrupted DOCX files with damaged ZIP headers (`PX` signatures), truncated deflate streams, and unclosed paragraph tags
-        - Fixed empty parse fallback so damaged Word, Excel, and PowerPoint files automatically trigger Smart Document Recovery instead of rendering blank
-        - Organized the Home top navigation bar into clean Search, Theme, and More Options controls and improved dialog surface opacity
+        - Fixed External Recent Permissions: Resolved "does not have the permission to content://" error when reopening WhatsApp, Telegram, or Gmail files from Recent Documents after temporary grants expire
+        - Fixed Dark Mode Text Contrast: Fixed feature title contrast in Experiment Labs toggle cards and Recent Documents header over the dark gradient
+        - Synced In-App Theme Detection: Updated M3 Expressive hero banners to follow the in-app Light/Dark Theme Toggle
     """.trimIndent()
 
     /**

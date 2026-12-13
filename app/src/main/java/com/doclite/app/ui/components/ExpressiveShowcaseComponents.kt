@@ -1,24 +1,38 @@
 package com.doclite.app.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Shape
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -94,5 +108,76 @@ fun ExpressiveHeroTile(
             tint = iconTint,
             modifier = Modifier.size(size * 0.44f)
         )
+    }
+}
+
+/**
+ * Lightweight tiled film-grain noise overlay for gradients (cached once in memory).
+ */
+@Composable
+fun ExpressiveNoiseOverlay(
+    alpha: Float = 0.055f,
+    modifier: Modifier = Modifier
+) {
+    val noiseBrush = remember(alpha) {
+        val size = 160
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(size * size)
+        var seed = 0x5DEECE66DL
+        val maxA = (alpha * 255f).toInt().coerceIn(4, 48)
+        for (i in pixels.indices) {
+            seed = (seed * 0x5DEECE66DL + 0xBL) and ((1L shl 48) - 1)
+            val v = ((seed ushr 16) and 0xFFL).toInt()
+            val a = (v * maxA) / 255
+            val lum = if ((v and 1) == 0) 255 else 0
+            pixels[i] = (a shl 24) or (lum shl 16) or (lum shl 8) or lum
+        }
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
+        ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+    }
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        drawRect(brush = noiseBrush)
+    }
+}
+
+/**
+ * Shared Material 3 Expressive menu item row used in Home and Document overflow menus.
+ */
+@Composable
+fun ExpressiveMenuRow(
+    icon: ImageVector,
+    badgeColor: Color,
+    badgeShape: Shape,
+    useScallop: Boolean,
+    title: String,
+    subtitle: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(vertical = 2.dp)
+    ) {
+        ExpressiveHeroTile(
+            size = 34.dp,
+            bgColor = badgeColor,
+            shape = badgeShape,
+            icon = icon,
+            iconTint = Color.White,
+            useScallopBadge = useScallop
+        )
+        Column {
+            Text(
+                text = title,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
