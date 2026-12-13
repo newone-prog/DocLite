@@ -7,7 +7,8 @@ data class RecentDocument(
     val typeName: String,
     val lastOpenedTimestamp: Long,
     val lastPageIndex: Int = 0,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val cachedPath: String? = null
 ) {
     val documentType: DocumentType
         get() = try {

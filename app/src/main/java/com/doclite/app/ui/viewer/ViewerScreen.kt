@@ -17,19 +17,32 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +92,9 @@ import kotlinx.coroutines.withContext
 fun ViewerScreen(
     uri: Uri,
     viewModel: ViewerViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onAddSplitDocument: (() -> Unit)? = null,
+    hideTopBar: Boolean = false
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -93,6 +108,7 @@ fun ViewerScreen(
     val currentPageIndex by viewModel.currentPageIndex.collectAsState()
     val totalCount by viewModel.totalCount.collectAsState()
     val jumpTarget by viewModel.jumpTarget.collectAsState()
+    val recoveryReport by viewModel.recoveryReport.collectAsState()
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
@@ -215,7 +231,7 @@ fun ViewerScreen(
     val totalTopPadding = statusBarHeight + navBarHeight
 
     val animatedTopPadding by animateDpAsState(
-        targetValue = if (!isFullscreen) totalTopPadding else 0.dp,
+        targetValue = if (!isFullscreen && !hideTopBar) totalTopPadding else 0.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "navTopPadding"
     )
@@ -286,11 +302,40 @@ fun ViewerScreen(
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                     is ViewerUiState.Error -> {
-                        Text(
-                            text = "Error: ${state.message}",
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isDark) Color(0xFF1E293B) else Color(0xFFFEF2F2),
+                            tonalElevation = 4.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Unable to Open Document",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                Text(
+                                    text = state.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                                )
+                            }
+                        }
                     }
                     is ViewerUiState.PdfLoaded -> {
                         PdfViewerComponent(
@@ -333,11 +378,73 @@ fun ViewerScreen(
                         )
                     }
                 }
+
+                // Smart Document Recovery banner when a damaged/misnamed file is rescued
+                recoveryReport?.let { report ->
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDark) Color(0xFF1E293B) else Color(0xFFFFFBEB),
+                        shadowElevation = 6.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.HealthAndSafety,
+                                contentDescription = "Smart Recovery",
+                                tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706),
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Smart Recovery • ${report.detectedFormat}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
+                                )
+                                Text(
+                                    text = report.summary,
+                                    fontSize = 12.sp,
+                                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF475569)
+                                )
+                                Text(
+                                    text = "Cause: ${report.failureReason}",
+                                    fontSize = 11.sp,
+                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.dismissRecoveryReport() },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Dismiss recovery banner",
+                                    tint = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Auto-Hiding Upper Navigation Bar (Fully hidden in Slideshow and during Fullscreen Scroll)
             AnimatedVisibility(
-                visible = !isFullscreen,
+                visible = !isFullscreen && !hideTopBar,
                 enter = slideInVertically(
                     initialOffsetY = { -it },
                     animationSpec = tween(durationMillis = 280)
@@ -386,7 +493,8 @@ fun ViewerScreen(
                     } else null,
                     onStartSlideshow = if (metadata?.type == DocumentType.POWERPOINT) {
                         { isSlideshowActive = true }
-                    } else null
+                    } else null,
+                    onAddSplitDocument = onAddSplitDocument
                 )
 
                 if (isSearchActive) {

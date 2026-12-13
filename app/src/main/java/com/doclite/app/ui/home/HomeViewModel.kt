@@ -42,6 +42,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun loadRecents() {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) {
+                recentsStorage.cleanupExpiredCache()
                 recentsStorage.getRecents()
             }
             _rawRecents.value = list

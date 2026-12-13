@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -26,9 +27,13 @@ import com.doclite.app.ota.OtaDownloadState
 import com.doclite.app.ota.OtaNotificationHelper
 import com.doclite.app.ota.OtaReleaseInfo
 import com.doclite.app.ota.OtaUpdateManager
+import com.doclite.app.ota.WhatsNewInfo
+import com.doclite.app.labs.ExperimentLabsManager
+import com.doclite.app.ui.home.ExperimentLabsIntroDialog
 import com.doclite.app.ui.home.HomeScreen
 import com.doclite.app.ui.home.HomeViewModel
 import com.doclite.app.ui.ota.OtaUpdateFullScreen
+import com.doclite.app.ui.ota.WhatsNewDialog
 import com.doclite.app.ui.theme.DocLiteTheme
 import java.io.File
 
@@ -46,12 +51,15 @@ class MainActivity : ComponentActivity() {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        com.doclite.app.labs.ExperimentLabsManager.init(this)
 
         handleOtaIntent(intent)
 
         setContent {
             DocLiteTheme {
                 val otaState by OtaUpdateManager.state.collectAsState()
+                val whatsNewInfo by OtaUpdateManager.whatsNew.collectAsState()
+                var openLabsTrigger by remember { mutableStateOf(0) }
 
                 val notificationPermLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission()
@@ -125,8 +133,27 @@ class MainActivity : ComponentActivity() {
                                 }
                                 OtaDownloadState.Idle -> {}
                             }
-                        }
+                        },
+                        onShowWhatsNew = {
+                            OtaUpdateManager.showCurrentWhatsNew(this@MainActivity)
+                        },
+                        openLabsTrigger = openLabsTrigger
                     )
+
+                    if (whatsNewInfo != null) {
+                        WhatsNewDialog(
+                            info = whatsNewInfo!!,
+                            onDismiss = { OtaUpdateManager.dismissWhatsNew() }
+                        )
+                    } else if (ExperimentLabsManager.showOneTimeLabsIntro) {
+                        ExperimentLabsIntroDialog(
+                            onDismiss = { ExperimentLabsManager.dismissOneTimeLabsIntro(this@MainActivity) },
+                            onManageLabs = {
+                                ExperimentLabsManager.dismissOneTimeLabsIntro(this@MainActivity)
+                                openLabsTrigger++
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -168,6 +195,32 @@ class MainActivity : ComponentActivity() {
                 )
                 OtaUpdateManager.updateTestProgress(sample, 5_632_000L, 12_800_000L)
                 showOtaFullScreen = true
+            }
+            "whatsnew" -> {
+                OtaUpdateManager.triggerTestWhatsNew(
+                    WhatsNewInfo(
+                        versionName = "1.1.0",
+                        releaseNotes = """
+                            ### New Features
+                            - Experiment Labs (Beta): Opt-in preview hub for upcoming offline tools with a one-time welcome guide
+                            - Dual Document Split-Screen: View and compare multiple documents side-by-side or stacked with resizable panes, including files from WhatsApp, Telegram, and Gmail
+                            - Adaptive Reading Mode: Customize font size, font style, alignment, bold text, text color, and Light/Sepia/Dark themes for Word and Text files without editing the original file
+                            - Smart Document Recovery: Detects true file formats via magic bytes, repairs damaged Office ZIP/XML archives, and recovers styles, colors, tables, images, charts, and formulas
+                            - External App Document Caching: Locally caches files opened from external apps so they reopen reliably from Recents with 7-day auto-cleanup
+                            - What's New & M3 Expressive OTA UI: Structured release highlights after every update and a redesigned OTA downloader
+
+                            ### Bug Fixes
+                            - Fixed "Cannot open text stream" error when reopening external-app documents from Recent Documents after temporary permissions expire
+                            - Fixed opening severely corrupted DOCX files with damaged ZIP headers, truncated deflate streams, and unclosed paragraph tags
+                            - Fixed empty parse fallback so damaged Word, Excel, and PowerPoint files automatically trigger Smart Document Recovery instead of rendering blank
+                            - Organized the Home top navigation bar into clean Search, Theme, and More Options controls and improved dialog surface opacity
+                        """.trimIndent(),
+                        publishedAt = "2026-12-13T12:00:00Z"
+                    )
+                )
+            }
+            "labs_intro" -> {
+                ExperimentLabsManager.triggerTestLabsIntro()
             }
         }
     }

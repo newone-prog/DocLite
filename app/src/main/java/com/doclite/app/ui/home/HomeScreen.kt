@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
@@ -43,7 +44,9 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
@@ -51,6 +54,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -63,6 +68,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -90,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doclite.app.BuildConfig
 import com.doclite.app.R
+import com.doclite.app.labs.ExperimentLabsManager
 import com.doclite.app.model.DocumentType
 import com.doclite.app.model.RecentDocument
 import com.doclite.app.ota.OtaDownloadState
@@ -101,15 +108,24 @@ fun HomeScreen(
     onOpenFile: () -> Unit,
     onDocumentClick: (Uri) -> Unit,
     otaState: OtaDownloadState = OtaDownloadState.Idle,
-    onOtaIconClick: () -> Unit = {}
+    onOtaIconClick: () -> Unit = {},
+    onShowWhatsNew: () -> Unit = {},
+    openLabsTrigger: Int = 0
 ) {
     val recents by viewModel.filteredRecents.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
 
     var isSearchExpanded by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showLabsDialog by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openLabsTrigger) {
+        if (openLabsTrigger > 0) {
+            showLabsDialog = true
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -119,7 +135,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -135,28 +151,115 @@ fun HomeScreen(
                             Text(
                                 text = "DocLite",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                             Text(
                                 text = "Zero RAM • Offline • Private",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = MaterialTheme.colorScheme.secondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 },
                 actions = {
-                    ThemeToggleButton()
-                    IconButton(onClick = { isSearchExpanded = !isSearchExpanded }) {
-                        Icon(Icons.Default.Search, contentDescription = "Search Recents")
-                    }
-                    if (recents.isNotEmpty()) {
-                        IconButton(onClick = { showClearConfirm = true }) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Recents")
+                    IconButton(onClick = {
+                        if (isSearchExpanded) {
+                            viewModel.searchQuery.value = ""
                         }
+                        isSearchExpanded = !isSearchExpanded
+                    }) {
+                        Icon(
+                            imageVector = if (isSearchExpanded) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = if (isSearchExpanded) "Close Search" else "Search Recents"
+                        )
                     }
-                    IconButton(onClick = { showAboutDialog = true }) {
-                        Icon(Icons.Default.Info, contentDescription = "About DocLite")
+                    ThemeToggleButton()
+                    Box {
+                        IconButton(onClick = { showMoreMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More Options"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            val activeLabsCount = listOf(
+                                ExperimentLabsManager.dualDocumentModeEnabled,
+                                ExperimentLabsManager.adaptiveReadingModeEnabled,
+                                ExperimentLabsManager.smartRecoveryEnabled
+                            ).count { it }
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Experiment Labs", fontWeight = FontWeight.Medium)
+                                        Text(
+                                            text = "$activeLabsCount/3 beta features active",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Science,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showLabsDialog = true
+                                }
+                            )
+                            if (recents.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Clear Recents") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteSweep,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showClearConfirm = true
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("What's New") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onShowWhatsNew()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("About DocLite") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showAboutDialog = true
+                                }
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -340,7 +443,7 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
             modifier = Modifier.liquidGlass(shape = RoundedCornerShape(22.dp), elevation = 12.dp),
-            containerColor = Color.Transparent,
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             title = { Text("Clear Recent Documents?") },
             text = { Text("This will remove all recent document shortcuts from DocLite. Your original files will not be deleted.") },
             confirmButton = {
@@ -361,6 +464,10 @@ fun HomeScreen(
 
     if (showAboutDialog) {
         AboutDocLiteDialog(onDismiss = { showAboutDialog = false })
+    }
+
+    if (showLabsDialog) {
+        ExperimentLabsDialog(onDismiss = { showLabsDialog = false })
     }
 }
 
@@ -447,7 +554,7 @@ private fun AboutDocLiteDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.liquidGlass(shape = RoundedCornerShape(22.dp), elevation = 12.dp),
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -485,6 +592,82 @@ private fun AboutDocLiteDialog(onDismiss: () -> Unit) {
             }
         }
     )
+}
+
+@Composable
+private fun ExperimentLabsDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.liquidGlass(shape = RoundedCornerShape(22.dp), elevation = 12.dp),
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Science,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    Text("Experiment Labs", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Beta features tested before OTA release",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LabToggleRow(
+                    title = "Dual Document Mode",
+                    subtitle = "Open & view multiple documents side-by-side in adjustable split tiles",
+                    checked = ExperimentLabsManager.dualDocumentModeEnabled,
+                    onCheckedChange = { ExperimentLabsManager.setDualDocumentMode(context, it) }
+                )
+                LabToggleRow(
+                    title = "Adaptive Reading Mode",
+                    subtitle = "Eye-comfort reader styling for DOCX & TXT (font, spacing, colors) without editing files",
+                    checked = ExperimentLabsManager.adaptiveReadingModeEnabled,
+                    onCheckedChange = { ExperimentLabsManager.setAdaptiveReadingMode(context, it) }
+                )
+                LabToggleRow(
+                    title = "Smart Document Recovery",
+                    subtitle = "Magic-byte format detection & partial text/image/table rescue for damaged files",
+                    checked = ExperimentLabsManager.smartRecoveryEnabled,
+                    onCheckedChange = { ExperimentLabsManager.setSmartRecovery(context, it) }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
+@Composable
+private fun LabToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(subtitle, fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }
 
 @Composable

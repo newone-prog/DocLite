@@ -59,6 +59,14 @@ class DocumentRepository(private val context: Context) {
             }
         }
 
+        if (name == "Document" && uri.scheme == "content") {
+            val savedRecent = RecentsStorage(context).getRecents().firstOrNull { it.uriString == uri.toString() }
+            if (savedRecent != null) {
+                name = savedRecent.name
+                if (size <= 0L) size = savedRecent.sizeBytes
+            }
+        }
+
         if (name == "Document" && uri.lastPathSegment != null) {
             name = uri.lastPathSegment ?: "Document"
         }
@@ -79,10 +87,18 @@ class DocumentRepository(private val context: Context) {
             val stream = context.contentResolver.openInputStream(uri)
             if (stream != null) return stream
         } catch (_: Throwable) {
+            // Fall through to cached recent or direct file fallback
+        }
+
+        // 2. Fallback to app-private cached recent copy (for expired WhatsApp / external content:// URIs)
+        try {
+            val cached = RecentsStorage(context).findCachedFile(uri.toString())
+            if (cached != null) return cached.inputStream()
+        } catch (_: Throwable) {
             // Fall through to direct file fallback
         }
 
-        // 2. Fallback to direct file read with decoded path
+        // 3. Fallback to direct file read with decoded path
         return try {
             val rawPath = uri.path ?: uri.toString().removePrefix("file://")
             val decodedPath = Uri.decode(rawPath)

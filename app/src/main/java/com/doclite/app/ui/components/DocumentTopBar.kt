@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Splitscreen
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,6 +60,7 @@ fun DocumentTopBar(
     onShowInfo: () -> Unit,
     onConvertToPdf: (() -> Unit)? = null,
     onStartSlideshow: (() -> Unit)? = null,
+    onAddSplitDocument: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -149,6 +151,15 @@ fun DocumentTopBar(
                     Icon(
                         imageVector = Icons.Default.SwapVert,
                         contentDescription = "Jump"
+                    )
+                }
+            }
+
+            if (onAddSplitDocument != null) {
+                IconButton(onClick = onAddSplitDocument) {
+                    Icon(
+                        imageVector = Icons.Default.Splitscreen,
+                        contentDescription = "Dual Document Mode"
                     )
                 }
             }
