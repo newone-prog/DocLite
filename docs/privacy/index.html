@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocLite — Privacy Policy</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #059669;
+      --border: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #090b10;
+        --card: #111622;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #34d399;
+        --border: #1e293b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 24px 16px 48px;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      line-height: 1.25;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    h2 {
+      margin-top: 26px;
+      margin-bottom: 8px;
+      font-size: 18px;
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 15px;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <span class="badge">100% Offline • Zero Data Collection</span>
+    <h1>DocLite Privacy Policy</h1>
+    <p class="meta">Effective Date: December 15, 2026 • Package: <code>com.doclite.app</code></p>
+
+    <p>
+      DocLite is built with a strict privacy-first, offline-only architecture. Your documents and personal
+      information stay entirely on your device.
+    </p>
+
+    <h2>1. Information We Do Not Collect</h2>
+    <p>DocLite does <strong>not</strong> collect, store, transmit, or share any personal or usage data. Specifically:</p>
+    <ul>
+      <li>We do <strong>not</strong> collect your name, email address, phone number, or account details.</li>
+      <li>We do <strong>not</strong> upload, read, scan, or transmit any documents or file contents off your device.</li>
+      <li>We do <strong>not</strong> use advertising SDKs, tracking IDs, or third-party data brokers.</li>
+    </ul>
+
+    <h2>2. On-Device Document Processing</h2>
+    <p>
+      All document rendering and features—including PDF, Word (<code>.docx</code>, <code>.doc</code>),
+      Excel (<code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>), PowerPoint (<code>.pptx</code>, <code>.ppt</code>),
+      text viewing, Adaptive Reading Mode, Dual Document Mode, and Smart Document Recovery—run
+      <strong>100% locally on your device</strong>.
+    </p>
+
+    <h2>3. Local Storage &amp; App Preferences</h2>
+    <p>DocLite stores only minimal operational data locally on your device:</p>
+    <ul>
+      <li><strong>Recent Documents List:</strong> References (URIs, file names, and sizes) for documents you opened, so you can reopen them quickly. You can clear this list anytime inside the app.</li>
+      <li><strong>App Settings:</strong> Your chosen theme (Light/Dark) and Experiment Labs feature toggles.</li>
+      <li><strong>Temporary Cache:</strong> Short-lived rendered page or media caches inside the app’s private cache directory, which are automatically cleaned up.</li>
+    </ul>
+    <p>None of this local data ever leaves your device.</p>
+
+    <h2>4. Permissions</h2>
+    <p>
+      DocLite requests only the minimum Android permissions needed to open and display files you select
+      (via Android’s file picker or when you share/open a document from another app). The store edition
+      operates with zero internet permission.
+    </p>
+
+    <h2>5. Children’s Privacy</h2>
+    <p>
+      Because DocLite does not collect any personal information from anyone, it does not knowingly collect
+      data from children under the age of 13 (or the applicable age in your jurisdiction).
+    </p>
+
+    <h2>6. Changes to This Privacy Policy</h2>
+    <p>
+      If DocLite introduces new features in the future that change how data is handled, this Privacy Policy
+      will be updated on this page with a new effective date before those changes take effect.
+    </p>
+
+    <h2>7. Contact</h2>
+    <p>
+      If you have any questions about this Privacy Policy, you can reach the developer via the project’s
+      GitHub repository: <a href="https://github.com/newone-prog/DocLite/issues">github.com/newone-prog/DocLite/issues</a>.
+    </p>
+  </main>
+</body>
+</html>
