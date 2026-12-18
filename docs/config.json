@@ -1,19 +1,15 @@
 {
   "popup": {
-    "id": "remote_test_v1",
-    "enabled": true,
-    "badge": "REMOTE CONFIG",
-    "title": "Live Remote Popup",
-    "subtitle": "Updated via GitHub Pages without an APK release",
-    "message": "This M3 Expressive dialog was loaded dynamically from config.json.",
-    "bulletPoints": [
-      "Zero APK rebuild required",
-      "Supports version targeting & one-time display",
-      "Works silently offline without blocking startup"
-    ],
-    "primaryButtonText": "Awesome!",
-    "actionButtonText": "Privacy Policy",
-    "actionUrl": "https://newone-prog.github.io/DocLite/privacy",
+    "id": "welcome_remote_v1",
+    "enabled": false,
+    "badge": "ANNOUNCEMENT",
+    "title": "DocLite Notice",
+    "subtitle": "Quick update without downloading a new APK",
+    "message": "Your offline document viewer is up to date.",
+    "bulletPoints": [],
+    "primaryButtonText": "Got it",
+    "actionButtonText": "",
+    "actionUrl": "",
     "minVersionCode": 0,
     "maxVersionCode": 999999,
     "showOnce": true
