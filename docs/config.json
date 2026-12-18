@@ -1,0 +1,20 @@
+{
+  "popup": {
+    "id": "welcome_remote_v1",
+    "enabled": false,
+    "badge": "ANNOUNCEMENT",
+    "title": "DocLite Notice",
+    "subtitle": "Quick update without downloading a new APK",
+    "message": "Your offline document viewer is up to date.",
+    "bulletPoints": [],
+    "primaryButtonText": "Got it",
+    "actionButtonText": "",
+    "actionUrl": "",
+    "minVersionCode": 0,
+    "maxVersionCode": 999999,
+    "showOnce": true
+  },
+  "flags": {
+    "labsNudgesEnabled": true
+  }
+}

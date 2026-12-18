@@ -29,11 +29,13 @@ import com.doclite.app.ota.OtaReleaseInfo
 import com.doclite.app.ota.OtaUpdateManager
 import com.doclite.app.ota.WhatsNewInfo
 import com.doclite.app.labs.ExperimentLabsManager
+import com.doclite.app.remote.RemoteConfigManager
 import com.doclite.app.ui.home.ExperimentLabsIntroDialog
 import com.doclite.app.ui.home.HomeScreen
 import com.doclite.app.ui.home.HomeViewModel
 import com.doclite.app.ui.ota.OtaUpdateFullScreen
 import com.doclite.app.ui.ota.WhatsNewDialog
+import com.doclite.app.ui.remote.RemotePopupDialog
 import com.doclite.app.ui.theme.DocLiteTheme
 import java.io.File
 
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         com.doclite.app.labs.ExperimentLabsManager.init(this)
+        RemoteConfigManager.init(this)
 
         handleOtaIntent(intent)
 
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
             DocLiteTheme {
                 val otaState by OtaUpdateManager.state.collectAsState()
                 val whatsNewInfo by OtaUpdateManager.whatsNew.collectAsState()
+                val remotePopup by RemoteConfigManager.activePopup.collectAsState()
                 var openLabsTrigger by remember { mutableStateOf(0) }
 
                 val notificationPermLauncher = rememberLauncherForActivityResult(
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     OtaUpdateManager.checkForUpdates(this@MainActivity, showNotification = true)
+                    RemoteConfigManager.fetchAndApply(this@MainActivity)
                 }
 
                 val openDocLauncher = rememberLauncherForActivityResult(
@@ -152,6 +157,11 @@ class MainActivity : ComponentActivity() {
                                 ExperimentLabsManager.dismissOneTimeLabsIntro(this@MainActivity)
                                 openLabsTrigger++
                             }
+                        )
+                    } else if (remotePopup != null) {
+                        RemotePopupDialog(
+                            popup = remotePopup!!,
+                            onDismiss = { RemoteConfigManager.dismissPopup(this@MainActivity, remotePopup!!.id) }
                         )
                     }
                 }

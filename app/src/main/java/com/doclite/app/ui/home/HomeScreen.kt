@@ -144,7 +144,9 @@ fun HomeScreen(
     val homeContext = androidx.compose.ui.platform.LocalContext.current
     var showLabsNudge by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (ExperimentLabsManager.shouldShowLabsNudge(homeContext)) {
+        if (com.doclite.app.remote.RemoteConfigManager.labsNudgesEnabled &&
+            ExperimentLabsManager.shouldShowLabsNudge(homeContext)
+        ) {
             showLabsNudge = true
             ExperimentLabsManager.recordLabsNudgeShown(homeContext)
         }
