@@ -36,6 +36,7 @@ import com.doclite.app.ui.home.HomeViewModel
 import com.doclite.app.ui.ota.OtaUpdateFullScreen
 import com.doclite.app.ui.ota.WhatsNewDialog
 import com.doclite.app.ui.remote.RemotePopupDialog
+import com.doclite.app.ui.remote.RemoteReviewDialog
 import com.doclite.app.ui.theme.DocLiteTheme
 import java.io.File
 
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
                 val otaState by OtaUpdateManager.state.collectAsState()
                 val whatsNewInfo by OtaUpdateManager.whatsNew.collectAsState()
                 val remotePopup by RemoteConfigManager.activePopup.collectAsState()
+                val remoteReview by RemoteConfigManager.activeReviewPrompt.collectAsState()
                 var openLabsTrigger by remember { mutableStateOf(0) }
 
                 val notificationPermLauncher = rememberLauncherForActivityResult(
@@ -162,6 +164,11 @@ class MainActivity : ComponentActivity() {
                         RemotePopupDialog(
                             popup = remotePopup!!,
                             onDismiss = { RemoteConfigManager.dismissPopup(this@MainActivity, remotePopup!!.id) }
+                        )
+                    } else if (remoteReview != null) {
+                        RemoteReviewDialog(
+                            review = remoteReview!!,
+                            onDismiss = { RemoteConfigManager.dismissReviewPrompt(this@MainActivity, remoteReview!!.id) }
                         )
                     }
                 }

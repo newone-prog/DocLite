@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.outlined.PushPin
@@ -141,6 +142,8 @@ fun HomeScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showLabsDialog by remember { mutableStateOf(false) }
+    var showMarketplacesDialog by remember { mutableStateOf(false) }
+    val marketplaces by com.doclite.app.remote.RemoteConfigManager.marketplaces.collectAsState()
     val homeContext = androidx.compose.ui.platform.LocalContext.current
     var showLabsNudge by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -338,6 +341,24 @@ fun HomeScreen(
                                     onClick = {
                                         showMoreMenu = false
                                         showClearConfirm = true
+                                    }
+                                )
+                            }
+                            if (marketplaces.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = {
+                                        ExpressiveMenuRowContent(
+                                            icon = Icons.Default.Storefront,
+                                            badgeColor = Color(0xFF10B981),
+                                            badgeShape = CircleShape,
+                                            useScallop = true,
+                                            title = "Marketplaces & Rate Us",
+                                            subtitle = "${marketplaces.size} official store${if (marketplaces.size == 1) "" else "s"}"
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showMarketplacesDialog = true
                                     }
                                 )
                             }
@@ -615,7 +636,14 @@ fun HomeScreen(
         ExperimentLabsDialog(onDismiss = { showLabsDialog = false })
     }
 
-    if (showLabsNudge && !showMoreMenu && !showLabsDialog && !showAboutDialog && !showClearConfirm) {
+    if (showMarketplacesDialog && marketplaces.isNotEmpty()) {
+        com.doclite.app.ui.remote.MarketplacesDialog(
+            stores = marketplaces,
+            onDismiss = { showMarketplacesDialog = false }
+        )
+    }
+
+    if (showLabsNudge && !showMoreMenu && !showLabsDialog && !showAboutDialog && !showClearConfirm && !showMarketplacesDialog) {
         ExpressiveArrowNudge(
             message = "Check out our new Experimental Labs",
             icon = Icons.Default.Science,

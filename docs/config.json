@@ -7,14 +7,40 @@
     "subtitle": "Quick update without downloading a new APK",
     "message": "Your offline document viewer is up to date.",
     "bulletPoints": [],
+    "floatingIconUrls": [],
+    "heroImageUrl": "",
+    "accentColorHex": "#4F46E5",
     "primaryButtonText": "Got it",
-    "actionButtonText": "",
-    "actionUrl": "",
+    "actions": [],
     "minVersionCode": 0,
     "maxVersionCode": 999999,
     "showOnce": true
   },
+  "marketplaces": [],
+  "reviewPrompt": {
+    "id": "rate_doclite_v1",
+    "enabled": false,
+    "title": "Enjoying DocLite?",
+    "subtitle": "Support our 100% offline, ad-free app",
+    "message": "A quick rating helps more people discover DocLite on the app store.",
+    "minOpens": 3,
+    "primaryStoreName": "Rate on Store",
+    "primaryStoreUrl": "",
+    "laterButtonText": "Maybe Later",
+    "showOnce": true
+  },
+  "homeBanner": {
+    "enabled": false,
+    "badge": "NEW",
+    "title": "",
+    "subtitle": "",
+    "actionText": "Open",
+    "actionUrl": "",
+    "accentColorHex": "#10B981"
+  },
   "flags": {
-    "labsNudgesEnabled": true
+    "labsNudgesEnabled": true,
+    "readerNudgesEnabled": true,
+    "otaChecksEnabled": true
   }
 }
