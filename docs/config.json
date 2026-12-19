@@ -1,31 +1,65 @@
 {
   "popup": {
-    "id": "welcome_remote_v1",
-    "enabled": false,
-    "badge": "ANNOUNCEMENT",
-    "title": "DocLite Notice",
-    "subtitle": "Quick update without downloading a new APK",
-    "message": "Your offline document viewer is up to date.",
-    "bulletPoints": [],
+    "id": "live_stores_preview_v1",
+    "enabled": true,
+    "badge": "NOW LIVE",
+    "title": "DocLite on Stores",
+    "subtitle": "Available on PhonePe Appstore & Uptodown",
+    "message": "DocLite is now officially live on leading Android marketplaces—zero ads, 100% offline.",
+    "bulletPoints": [
+      "Direct marketplace updates & verified APKs",
+      "Rate DocLite in one tap to support us",
+      "Zero APK rebuild needed for announcements"
+    ],
     "floatingIconUrls": [],
     "heroImageUrl": "",
-    "accentColorHex": "#4F46E5",
+    "accentColorHex": "#5F259F",
     "primaryButtonText": "Got it",
-    "actions": [],
+    "actions": [
+      {
+        "label": "PhonePe Store",
+        "url": "https://www.indusappstore.com/",
+        "colorHex": "#5F259F"
+      },
+      {
+        "label": "Uptodown",
+        "url": "https://en.uptodown.com/",
+        "colorHex": "#00A88F"
+      }
+    ],
     "minVersionCode": 0,
     "maxVersionCode": 999999,
     "showOnce": true
   },
-  "marketplaces": [],
+  "marketplaces": [
+    {
+      "id": "phonepe_indus",
+      "name": "PhonePe Appstore",
+      "subtitle": "Official Indian Android Marketplace",
+      "url": "https://www.indusappstore.com/",
+      "reviewUrl": "https://www.indusappstore.com/",
+      "iconUrl": "",
+      "accentColorHex": "#5F259F"
+    },
+    {
+      "id": "uptodown",
+      "name": "Uptodown",
+      "subtitle": "Global Android App Store",
+      "url": "https://en.uptodown.com/",
+      "reviewUrl": "https://en.uptodown.com/",
+      "iconUrl": "",
+      "accentColorHex": "#00A88F"
+    }
+  ],
   "reviewPrompt": {
-    "id": "rate_doclite_v1",
-    "enabled": false,
+    "id": "rate_preview_v1",
+    "enabled": true,
     "title": "Enjoying DocLite?",
     "subtitle": "Support our 100% offline, ad-free app",
-    "message": "A quick rating helps more people discover DocLite on the app store.",
-    "minOpens": 3,
+    "message": "A quick 5-star rating on PhonePe Appstore or Uptodown helps more people discover DocLite.",
+    "minOpens": 1,
     "primaryStoreName": "Rate on Store",
-    "primaryStoreUrl": "",
+    "primaryStoreUrl": "https://www.indusappstore.com/",
     "laterButtonText": "Maybe Later",
     "showOnce": true
   },
