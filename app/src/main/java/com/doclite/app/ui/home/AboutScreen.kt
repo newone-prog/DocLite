@@ -62,12 +62,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -87,6 +94,7 @@ import com.doclite.app.BuildConfig
 import com.doclite.app.R
 import com.doclite.app.ui.components.ExpressiveBlueprintGrid
 import com.doclite.app.ui.components.ExpressiveHeroTile
+import com.doclite.app.ui.components.ExpressiveNoiseOverlay
 import com.doclite.app.ui.components.liquidGlass
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -132,16 +140,6 @@ fun AboutDocLiteScreen(
     )
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val bgBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(Color(0xFF0A0614), Color(0xFF140D26), Color(0xFF080A12))
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(Color(0xFFF3F6FF), Color(0xFFEDF2FF), Color(0xFFF2FBF7))
-        )
-    }
-
     val heroGradient = if (isDark) {
         listOf(Color(0xFF18143D), Color(0xFF1E2952), Color(0xFF0F322E))
     } else {
@@ -150,8 +148,8 @@ fun AboutDocLiteScreen(
     val heroInk = if (isDark) Color(0xFFDCE6FF) else Color(0xFF132663)
     val accentBlue = if (isDark) Color(0xFF818CF8) else Color(0xFF4355E8)
     val accentMint = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-    val cardBg = if (isDark) Color(0xFF15192B).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
-    val borderSubtle = if (isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF1E293B).copy(alpha = 0.08f)
+    val cardBg = if (isDark) Color(0xFF14182B).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.84f)
+    val borderSubtle = if (isDark) Color.White.copy(alpha = 0.11f) else Color(0xFF1E293B).copy(alpha = 0.09f)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -163,10 +161,15 @@ fun AboutDocLiteScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(bgBrush)
                 .scale(pageScale)
                 .alpha(pageAlpha)
         ) {
+            AboutExpressiveBackdrop(
+                isDark = isDark,
+                floatPhase = floatPhase,
+                accentBlue = accentBlue,
+                accentMint = accentMint
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -739,5 +742,224 @@ private fun ScallopedMiniBadge(
             tint = color,
             modifier = Modifier.size(22.dp)
         )
+    }
+}
+
+@Composable
+private fun AboutExpressiveBackdrop(
+    isDark: Boolean,
+    floatPhase: Float,
+    accentBlue: Color,
+    accentMint: Color
+) {
+    val bgBrush = if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF06040D),
+                Color(0xFF140B29),
+                Color(0xFF0B1120),
+                Color(0xFF05070E)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFFF3F6FF),
+                Color(0xFFEBEFFF),
+                Color(0xFFEDF7F6),
+                Color(0xFFF4FBF7)
+            )
+        )
+    }
+
+    val driftX = sin(floatPhase.toDouble()).toFloat() * 14f
+    val driftY = cos(floatPhase.toDouble()).toFloat() * 14f
+    val slowDeg = (floatPhase / (2f * PI.toFloat())) * 360f
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgBrush)
+    ) {
+        // Soft Gaussian-blurred M3 ambient color orbs
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(72.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (50f + driftX).dp, y = (-30f + driftY).dp)
+                    .size(300.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = if (isDark) {
+                                listOf(
+                                    Color(0xFF6366F1).copy(alpha = 0.42f),
+                                    Color(0xFF4C1D95).copy(alpha = 0.22f),
+                                    Color.Transparent
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFF818CF8).copy(alpha = 0.34f),
+                                    Color(0xFFC7D2FE).copy(alpha = 0.20f),
+                                    Color.Transparent
+                                )
+                            }
+                        )
+                    )
+            )
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = (-80f - driftX).dp, y = (-20f - driftY).dp)
+                    .size(280.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = if (isDark) {
+                                listOf(
+                                    Color(0xFF10B981).copy(alpha = 0.26f),
+                                    Color(0xFF065F46).copy(alpha = 0.14f),
+                                    Color.Transparent
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFF34D399).copy(alpha = 0.26f),
+                                    Color(0xFFA7F3D0).copy(alpha = 0.16f),
+                                    Color.Transparent
+                                )
+                            }
+                        )
+                    )
+            )
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (40f - driftY).dp, y = (70f + driftX).dp)
+                    .size(320.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = if (isDark) {
+                                listOf(
+                                    Color(0xFF7C3AED).copy(alpha = 0.32f),
+                                    Color(0xFFF59E0B).copy(alpha = 0.12f),
+                                    Color.Transparent
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFFFDE68A).copy(alpha = 0.34f),
+                                    Color(0xFFDDD6FE).copy(alpha = 0.22f),
+                                    Color.Transparent
+                                )
+                            }
+                        )
+                    )
+            )
+        }
+
+        // Architectural M3 Expressive vector graphics & geometric accents
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val lineAlpha = if (isDark) 0.055f else 0.075f
+            val shapeAlpha = if (isDark) 0.11f else 0.13f
+
+            // Subtle dot-matrix grid
+            val step = 36.dp.toPx()
+            val dotColor = (if (isDark) Color.White else accentBlue).copy(alpha = lineAlpha * 1.15f)
+            var gx = step * 0.5f
+            while (gx < w) {
+                var gy = step * 0.5f
+                while (gy < h) {
+                    drawCircle(
+                        color = dotColor,
+                        radius = 1.25.dp.toPx(),
+                        center = Offset(gx, gy)
+                    )
+                    gy += step
+                }
+                gx += step
+            }
+
+            // Top-right M3 Expressive scalloped starburst silhouette
+            val starCenter = Offset(w * 0.90f, h * 0.13f)
+            val starBaseR = 96.dp.toPx()
+            val starAmp = 14.dp.toPx()
+            val starPath = Path()
+            val starSteps = 96
+            for (i in 0..starSteps) {
+                val theta = (i.toFloat() / starSteps) * (2f * PI.toFloat())
+                val r = starBaseR + starAmp * cos(10f * theta)
+                val x = starCenter.x + r * cos(theta)
+                val y = starCenter.y + r * sin(theta)
+                if (i == 0) starPath.moveTo(x, y) else starPath.lineTo(x, y)
+            }
+            starPath.close()
+            rotate(degrees = slowDeg * 0.18f, pivot = starCenter) {
+                drawPath(
+                    path = starPath,
+                    color = accentBlue.copy(alpha = shapeAlpha * 0.45f)
+                )
+                drawPath(
+                    path = starPath,
+                    color = accentBlue.copy(alpha = shapeAlpha * 1.1f),
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+            }
+
+            // Mid-left concentric orbital arcs
+            val arcCenter = Offset(w * 0.06f, h * 0.46f)
+            listOf(92.dp, 134.dp, 176.dp).forEachIndexed { idx, radius ->
+                val rPx = radius.toPx()
+                drawArc(
+                    color = accentMint.copy(alpha = shapeAlpha * (1.0f - idx * 0.22f)),
+                    startAngle = -55f + idx * 14f,
+                    sweepAngle = 145f,
+                    useCenter = false,
+                    topLeft = Offset(arcCenter.x - rPx, arcCenter.y - rPx),
+                    size = Size(rPx * 2f, rPx * 2f),
+                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+
+            // Lower-right rotated M3 squircle frame
+            val squircleCenter = Offset(w * 0.86f, h * 0.78f)
+            val squircleSize = 132.dp.toPx()
+            rotate(degrees = -18f + sin(floatPhase.toDouble()).toFloat() * 4f, pivot = squircleCenter) {
+                drawRoundRect(
+                    color = Color(0xFFF59E0B).copy(alpha = shapeAlpha * 0.85f),
+                    topLeft = Offset(squircleCenter.x - squircleSize / 2f, squircleCenter.y - squircleSize / 2f),
+                    size = Size(squircleSize, squircleSize),
+                    cornerRadius = CornerRadius(38.dp.toPx(), 38.dp.toPx()),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+            }
+
+            // Subtle 4-point M3 sparkle accents
+            val sparkles = listOf(
+                Triple(Offset(w * 0.16f, h * 0.20f), 9.dp.toPx(), accentBlue),
+                Triple(Offset(w * 0.84f, h * 0.54f), 11.dp.toPx(), accentMint),
+                Triple(Offset(w * 0.22f, h * 0.86f), 8.dp.toPx(), Color(0xFFF59E0B))
+            )
+            sparkles.forEach { (center, arm, tint) ->
+                val p = Path().apply {
+                    moveTo(center.x, center.y - arm)
+                    quadraticBezierTo(center.x, center.y, center.x + arm, center.y)
+                    quadraticBezierTo(center.x, center.y, center.x, center.y + arm)
+                    quadraticBezierTo(center.x, center.y, center.x - arm, center.y)
+                    quadraticBezierTo(center.x, center.y, center.x, center.y - arm)
+                    close()
+                }
+                drawPath(p, color = tint.copy(alpha = shapeAlpha * 1.35f))
+            }
+        }
+
+        ExpressiveNoiseOverlay(alpha = if (isDark) 0.055f else 0.028f)
     }
 }

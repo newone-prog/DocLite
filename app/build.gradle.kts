@@ -18,6 +18,32 @@ val hasReleaseSigning = releaseKeystoreFile.exists() && (
         !keystoreProps.getProperty("storePassword").isNullOrBlank()
 )
 
+fun resolveLatestGitVersion(): String {
+    return try {
+        val process = ProcessBuilder("git", "tag", "--list", "v*", "--sort=-v:refname")
+            .directory(rootProject.projectDir)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText().trim()
+        val exit = process.waitFor()
+        if (exit == 0 && output.isNotBlank()) {
+            output.lineSequence().first().trim().removePrefix("v").ifBlank { "1.1.7" }
+        } else {
+            "1.1.7"
+        }
+    } catch (_: Exception) {
+        "1.1.7"
+    }
+}
+
+fun computeVersionCode(versionName: String): Int {
+    val parts = versionName.removePrefix("v").split(".")
+    val major = parts.getOrNull(0)?.toIntOrNull() ?: 1
+    val minor = parts.getOrNull(1)?.toIntOrNull() ?: 1
+    val patch = parts.getOrNull(2)?.takeWhile { it.isDigit() }?.toIntOrNull() ?: 0
+    return (major * 10000 + minor * 100 + patch).coerceAtLeast(1)
+}
+
 android {
     namespace = "com.doclite.app"
     compileSdk = 34
@@ -27,8 +53,15 @@ android {
         applicationId = "com.doclite.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = (project.findProperty("DOCLITE_VERSION_CODE") as? String)?.toIntOrNull() ?: 10000
-        versionName = (project.findProperty("DOCLITE_VERSION_NAME") as? String) ?: "1.0.0"
+        val resolvedVersionName = (project.findProperty("DOCLITE_VERSION_NAME") as? String)
+            ?.removePrefix("v")
+            ?.takeIf { it.isNotBlank() }
+            ?: resolveLatestGitVersion()
+        val resolvedVersionCode = (project.findProperty("DOCLITE_VERSION_CODE") as? String)
+            ?.toIntOrNull()
+            ?: computeVersionCode(resolvedVersionName)
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
 
         val ghOwner = (project.findProperty("DOCLITE_GITHUB_OWNER") as? String) ?: "newone-prog"
         val ghRepo = (project.findProperty("DOCLITE_GITHUB_REPO") as? String) ?: "DocLite"
