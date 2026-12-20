@@ -32,7 +32,7 @@
       },
       {
         "label": "Uptodown",
-        "url": "https://en.uptodown.com/",
+        "url": "https://doclite.en.uptodown.com/android",
         "iconUrl": "https://newone-prog.github.io/DocLite/assets/uptodown.png",
         "colorHex": "#00A88F"
       }
@@ -55,8 +55,8 @@
       "id": "uptodown",
       "name": "Uptodown",
       "subtitle": "Global Android App Store",
-      "url": "https://en.uptodown.com/",
-      "reviewUrl": "https://en.uptodown.com/",
+      "url": "https://doclite.en.uptodown.com/android",
+      "reviewUrl": "https://doclite.en.uptodown.com/android",
       "iconUrl": "https://newone-prog.github.io/DocLite/assets/uptodown.png",
       "accentColorHex": "#00A88F"
     }

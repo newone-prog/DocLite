@@ -497,7 +497,7 @@ private fun RemoteOrBuiltInHeroTile(
             Image(
                 bitmap = remoteBmp,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(6.dp)

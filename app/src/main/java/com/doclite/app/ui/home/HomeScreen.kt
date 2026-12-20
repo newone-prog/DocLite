@@ -629,7 +629,7 @@ fun HomeScreen(
     }
 
     if (showAboutDialog) {
-        AboutDocLiteDialog(onDismiss = { showAboutDialog = false })
+        AboutDocLiteScreen(onDismiss = { showAboutDialog = false })
     }
 
     if (showLabsDialog) {

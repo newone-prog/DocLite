@@ -159,10 +159,10 @@ fun MarketplacesDialog(
                                             Image(
                                                 bitmap = storeBmp,
                                                 contentDescription = store.name,
-                                                contentScale = ContentScale.Crop,
+                                                contentScale = ContentScale.Fit,
                                                 modifier = Modifier
                                                     .fillMaxSize()
-                                                    .padding(6.dp)
+                                                    .padding(4.dp)
                                                     .clip(RoundedCornerShape(8.dp))
                                             )
                                         } else {
