@@ -39,8 +39,14 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -198,7 +204,7 @@ fun RemotePopupDialog(
 
                         RemoteOrBuiltInHeroTile(
                             imageUrl = popup.floatingIconUrls.getOrNull(0).orEmpty(),
-                            fallbackIcon = Icons.Default.AutoAwesome,
+                            fallbackIcon = resolveRemoteIcon(popup.floatingIcons.getOrNull(0), Icons.Default.AutoAwesome),
                             bgColor = Color(0xFF4F46E5),
                             iconTint = Color.White,
                             size = 52.dp,
@@ -212,7 +218,7 @@ fun RemotePopupDialog(
 
                         RemoteOrBuiltInHeroTile(
                             imageUrl = popup.floatingIconUrls.getOrNull(1).orEmpty(),
-                            fallbackIcon = Icons.Default.Bolt,
+                            fallbackIcon = resolveRemoteIcon(popup.floatingIcons.getOrNull(1), Icons.Default.Bolt),
                             bgColor = Color(0xFFF6A7B8),
                             iconTint = Color(0xFF4A1424),
                             size = 48.dp,
@@ -226,7 +232,7 @@ fun RemotePopupDialog(
 
                         RemoteOrBuiltInHeroTile(
                             imageUrl = popup.floatingIconUrls.getOrNull(2).orEmpty(),
-                            fallbackIcon = Icons.Default.Campaign,
+                            fallbackIcon = resolveRemoteIcon(popup.floatingIcons.getOrNull(2), Icons.Default.Campaign),
                             bgColor = accentMint,
                             iconTint = Color.White,
                             size = 64.dp,
@@ -240,7 +246,7 @@ fun RemotePopupDialog(
 
                         RemoteOrBuiltInHeroTile(
                             imageUrl = popup.floatingIconUrls.getOrNull(3).orEmpty(),
-                            fallbackIcon = Icons.Default.Verified,
+                            fallbackIcon = resolveRemoteIcon(popup.floatingIcons.getOrNull(3), Icons.Default.Verified),
                             bgColor = Color(0xFFA8E6CF),
                             iconTint = Color(0xFF0A472D),
                             size = 48.dp,
@@ -254,7 +260,7 @@ fun RemotePopupDialog(
 
                         RemoteOrBuiltInHeroTile(
                             imageUrl = popup.floatingIconUrls.getOrNull(4).orEmpty(),
-                            fallbackIcon = Icons.Default.Shield,
+                            fallbackIcon = resolveRemoteIcon(popup.floatingIcons.getOrNull(4), Icons.Default.Shield),
                             bgColor = Color(0xFFFFCF8B),
                             iconTint = Color(0xFF3E2700),
                             size = 50.dp,
@@ -284,7 +290,7 @@ fun RemotePopupDialog(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Campaign,
+                                    imageVector = resolveRemoteIcon(popup.badgeIcon, Icons.Default.Campaign),
                                     contentDescription = null,
                                     tint = heroTitleColor,
                                     modifier = Modifier.size(13.dp)
@@ -509,5 +515,22 @@ private fun RemoteOrBuiltInHeroTile(
             rotation = rotation,
             useScallopBadge = useScallopBadge
         )
+    }
+}
+
+private fun resolveRemoteIcon(name: String?, fallback: ImageVector): ImageVector {
+    return when (name?.trim()?.lowercase()) {
+        "store", "marketplace", "shop" -> Icons.Default.Storefront
+        "star", "rate", "rating" -> Icons.Default.Star
+        "rocket", "launch" -> Icons.Default.RocketLaunch
+        "sparkles", "awesome", "ai" -> Icons.Default.AutoAwesome
+        "verified", "check" -> Icons.Default.Verified
+        "shield", "privacy", "security" -> Icons.Default.Shield
+        "bolt", "fast", "flash" -> Icons.Default.Bolt
+        "campaign", "announce", "megaphone" -> Icons.Default.Campaign
+        "gift", "reward" -> Icons.Default.CardGiftcard
+        "new", "update" -> Icons.Default.NewReleases
+        "download", "install" -> Icons.Default.Download
+        else -> fallback
     }
 }

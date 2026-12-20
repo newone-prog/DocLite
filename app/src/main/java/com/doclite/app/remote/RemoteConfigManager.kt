@@ -169,6 +169,15 @@ object RemoteConfigManager {
                         }
                     }
                 }
+                val iconNamesArr = popupObj.optJSONArray("floatingIcons")
+                val iconNames = buildList {
+                    if (iconNamesArr != null) {
+                        for (i in 0 until iconNamesArr.length()) {
+                            val n = iconNamesArr.optString(i).trim()
+                            if (n.isNotEmpty()) add(n)
+                        }
+                    }
+                }
                 val iconUrlsArr = popupObj.optJSONArray("floatingIconUrls")
                 val iconUrls = buildList {
                     if (iconUrlsArr != null) {
@@ -206,7 +215,9 @@ object RemoteConfigManager {
                     subtitle = popupObj.optString("subtitle", ""),
                     message = popupObj.optString("message", ""),
                     bulletPoints = bullets,
+                    floatingIcons = iconNames,
                     floatingIconUrls = iconUrls,
+                    badgeIcon = popupObj.optString("badgeIcon", ""),
                     heroImageUrl = popupObj.optString("heroImageUrl", ""),
                     accentColorHex = popupObj.optString("accentColorHex", ""),
                     primaryButtonText = popupObj.optString("primaryButtonText", "Got it"),

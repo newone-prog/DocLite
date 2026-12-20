@@ -1,31 +1,75 @@
 {
   "popup": {
-    "id": "welcome_remote_v1",
+    "id": "live_stores_v1",
     "enabled": false,
-    "badge": "ANNOUNCEMENT",
-    "title": "DocLite Notice",
-    "subtitle": "Quick update without downloading a new APK",
-    "message": "Your offline document viewer is up to date.",
-    "bulletPoints": [],
-    "floatingIconUrls": [],
+    "badge": "NOW LIVE",
+    "badgeIcon": "store",
+    "title": "DocLite on Stores",
+    "subtitle": "Now published on PhonePe Appstore & Uptodown",
+    "message": "DocLite is officially live on PhonePe Appstore and Uptodown—zero ads, 100% offline.",
+    "bulletPoints": [
+      "Verified store listings on PhonePe Appstore & Uptodown",
+      "Leave a 5-star rating to support DocLite",
+      "Open Marketplaces & Rate Us anytime from the 3-dots menu"
+    ],
+    "floatingIcons": ["sparkles", "star", "store", "verified", "shield"],
+    "floatingIconUrls": [
+      "https://newone-prog.github.io/DocLite/assets/phonepe_store.png",
+      "",
+      "https://newone-prog.github.io/DocLite/assets/uptodown.png",
+      "",
+      ""
+    ],
     "heroImageUrl": "",
-    "accentColorHex": "#4F46E5",
+    "accentColorHex": "#5F259F",
     "primaryButtonText": "Got it",
-    "actions": [],
+    "actions": [
+      {
+        "label": "PhonePe Store",
+        "url": "https://www.indusappstore.com/",
+        "iconUrl": "https://newone-prog.github.io/DocLite/assets/phonepe_store.png",
+        "colorHex": "#5F259F"
+      },
+      {
+        "label": "Uptodown",
+        "url": "https://en.uptodown.com/",
+        "iconUrl": "https://newone-prog.github.io/DocLite/assets/uptodown.png",
+        "colorHex": "#00A88F"
+      }
+    ],
     "minVersionCode": 0,
     "maxVersionCode": 999999,
     "showOnce": true
   },
-  "marketplaces": [],
+  "marketplaces": [
+    {
+      "id": "phonepe_indus",
+      "name": "PhonePe Appstore",
+      "subtitle": "Official Indian Android Marketplace",
+      "url": "https://www.indusappstore.com/",
+      "reviewUrl": "https://www.indusappstore.com/",
+      "iconUrl": "https://newone-prog.github.io/DocLite/assets/phonepe_store.png",
+      "accentColorHex": "#5F259F"
+    },
+    {
+      "id": "uptodown",
+      "name": "Uptodown",
+      "subtitle": "Global Android App Store",
+      "url": "https://en.uptodown.com/",
+      "reviewUrl": "https://en.uptodown.com/",
+      "iconUrl": "https://newone-prog.github.io/DocLite/assets/uptodown.png",
+      "accentColorHex": "#00A88F"
+    }
+  ],
   "reviewPrompt": {
     "id": "rate_doclite_v1",
     "enabled": false,
     "title": "Enjoying DocLite?",
     "subtitle": "Support our 100% offline, ad-free app",
-    "message": "A quick rating helps more people discover DocLite on the app store.",
+    "message": "A quick rating on PhonePe Appstore or Uptodown helps more people discover DocLite.",
     "minOpens": 3,
     "primaryStoreName": "Rate on Store",
-    "primaryStoreUrl": "",
+    "primaryStoreUrl": "https://www.indusappstore.com/",
     "laterButtonText": "Maybe Later",
     "showOnce": true
   },
