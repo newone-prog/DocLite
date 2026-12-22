@@ -110,6 +110,8 @@ fun DocxViewerComponent(
     searchQuery: String = "",
     activeMatchIndex: Int = 0,
     onMatchCountChanged: (Int) -> Unit = {},
+    readerToggleTrigger: Int = 0,
+    showFloatingReaderButton: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -117,6 +119,19 @@ fun DocxViewerComponent(
     var isDocxZoomed by remember { mutableStateOf(false) }
     var readerSettings by remember { mutableStateOf(AdaptiveReadingSettings()) }
     var showReaderControls by remember { mutableStateOf(false) }
+
+    val triggerContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(readerToggleTrigger) {
+        if (readerToggleTrigger > 0) {
+            ExperimentLabsManager.markReaderUsed(triggerContext)
+            if (!readerSettings.enabled) {
+                readerSettings = readerSettings.copy(enabled = true)
+                showReaderControls = true
+            } else {
+                showReaderControls = !showReaderControls
+            }
+        }
+    }
 
     val matchingElementIndices = remember(document, searchQuery) {
         if (searchQuery.isBlank()) {
@@ -286,44 +301,46 @@ fun DocxViewerComponent(
                     )
                 }
 
-                // M3 Expressive + Soft Liquid Glass Reader FAB
-                Surface(
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .liquidGlass(shape = CircleShape, elevation = 12.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            showReaderNudge = false
-                            ExperimentLabsManager.markReaderUsed(viewerContext)
-                            if (!readerSettings.enabled) {
-                                readerSettings = readerSettings.copy(enabled = true)
-                                showReaderControls = true
-                            } else {
-                                showReaderControls = !showReaderControls
-                            }
-                        },
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                if (showFloatingReaderButton) {
+                    // M3 Expressive + Soft Liquid Glass Reader FAB
+                    Surface(
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .liquidGlass(shape = CircleShape, elevation = 12.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                showReaderNudge = false
+                                ExperimentLabsManager.markReaderUsed(viewerContext)
+                                if (!readerSettings.enabled) {
+                                    readerSettings = readerSettings.copy(enabled = true)
+                                    showReaderControls = true
+                                } else {
+                                    showReaderControls = !showReaderControls
+                                }
+                            },
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
-                        ExpressiveHeroTile(
-                            size = 30.dp,
-                            bgColor = if (readerSettings.enabled) Color(0xFF34A853) else MaterialTheme.colorScheme.primary,
-                            shape = CircleShape,
-                            icon = Icons.Default.AutoStories,
-                            iconTint = Color.White,
-                            useScallopBadge = true
-                        )
-                        Text(
-                            text = if (readerSettings.enabled) "Reader On" else "Reader",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (readerSettings.enabled) Color(0xFF34A853) else MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ExpressiveHeroTile(
+                                size = 30.dp,
+                                bgColor = if (readerSettings.enabled) Color(0xFF34A853) else MaterialTheme.colorScheme.primary,
+                                shape = CircleShape,
+                                icon = Icons.Default.AutoStories,
+                                iconTint = Color.White,
+                                useScallopBadge = true
+                            )
+                            Text(
+                                text = if (readerSettings.enabled) "Reader On" else "Reader",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (readerSettings.enabled) Color(0xFF34A853) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }

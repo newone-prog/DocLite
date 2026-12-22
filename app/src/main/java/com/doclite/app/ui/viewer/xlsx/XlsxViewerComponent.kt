@@ -47,6 +47,10 @@ import androidx.compose.material.icons.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.InsertChart
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
@@ -98,11 +102,16 @@ import com.doclite.app.model.ExcelMergeRange
 import com.doclite.app.model.ExcelSheet
 import com.doclite.app.model.ExcelVerticalAlignment
 import com.doclite.app.model.ExcelWorkbookModel
+import com.doclite.app.tools.excel.CellRangeSelection
+import com.doclite.app.tools.excel.NumericFilterOp
+import com.doclite.app.tools.excel.SheetIntelligenceEngine
+import com.doclite.app.tools.excel.SortMode
 import com.doclite.app.ui.components.NativeChartComponent
 import com.doclite.app.ui.components.ZoomableBox
 import com.doclite.app.ui.components.liquidGlass
 import com.doclite.app.ui.components.rememberZoomableController
 import com.doclite.app.ui.theme.ThemeManager
+import com.doclite.app.ui.tools.ExcelIntelligenceDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -126,11 +135,80 @@ fun XlsxViewerComponent(
 
     var selectedSheetIndex by remember { mutableIntStateOf(0) }
     var activeCell by remember { mutableStateOf<ExcelCell?>(null) }
+    var activeRowListIdx by remember { mutableIntStateOf(0) }
     var isInspectorExpanded by remember { mutableStateOf(false) }
     var showFullCellDialog by remember { mutableStateOf(false) }
     var showChartsView by remember { mutableStateOf(false) }
 
+    // Excel Quick Intelligence states (strictly on-demand)
+    var isRangeSelectMode by remember { mutableStateOf(false) }
+    var rangeAnchor by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var rangeSelection by remember { mutableStateOf<CellRangeSelection?>(null) }
+    var showIntelligenceDialog by remember { mutableStateOf(false) }
+    var freezeTopRow by remember { mutableStateOf(false) }
+    var freezeFirstCol by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(SortMode.NONE) }
+    var sortCol by remember { mutableStateOf<Int?>(null) }
+    var filterOp by remember { mutableStateOf(NumericFilterOp.NONE) }
+    var filterValueText by remember { mutableStateOf("") }
+    var filterCol by remember { mutableStateOf<Int?>(null) }
+    var pendingJumpRow by remember { mutableStateOf<Int?>(null) }
+
     val currentSheet: ExcelSheet? = workbook.sheets.getOrNull(selectedSheetIndex)
+
+    val displayedRows = remember(
+        currentSheet,
+        freezeTopRow,
+        sortCol,
+        sortMode,
+        filterCol,
+        filterOp,
+        filterValueText
+    ) {
+        val raw = currentSheet?.rows ?: emptyList()
+        if (sortMode == SortMode.NONE && filterOp == NumericFilterOp.NONE) {
+            raw
+        } else {
+            SheetIntelligenceEngine.transformRows(
+                rows = raw,
+                freezeTopRow = freezeTopRow,
+                sortCol = sortCol,
+                sortMode = sortMode,
+                filterCol = filterCol,
+                filterOp = filterOp,
+                filterThreshold = filterValueText.toDoubleOrNull()
+            )
+        }
+    }
+
+    val rangeStats = remember(displayedRows, rangeSelection) {
+        val sel = rangeSelection ?: return@remember null
+        SheetIntelligenceEngine.analyzeRange(displayedRows, sel)
+    }
+
+    val csvExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { outUri ->
+        val csv = com.doclite.app.tools.PendingToolExportStore.pendingCsvContent
+        com.doclite.app.tools.PendingToolExportStore.pendingCsvContent = null
+        if (outUri != null && csv != null) {
+            try {
+                val outStream = try {
+                    context.contentResolver.openOutputStream(outUri, "wt")
+                } catch (_: Throwable) {
+                    null
+                } ?: context.contentResolver.openOutputStream(outUri)
+                    ?: error("Cannot open output stream")
+                outStream.use { os ->
+                    os.write(csv.toByteArray(Charsets.UTF_8))
+                    os.flush()
+                }
+                Toast.makeText(context, "CSV exported", Toast.LENGTH_SHORT).show()
+            } catch (t: Throwable) {
+                Toast.makeText(context, "CSV export failed: ${t.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     LaunchedEffect(selectedSheetIndex) {
         onSheetChanged(selectedSheetIndex + 1)
@@ -262,6 +340,69 @@ fun XlsxViewerComponent(
                     }
 
                     Spacer(modifier = Modifier.weight(1f))
+
+                    // Range Select Mode toggle (on-demand)
+                    Surface(
+                        onClick = {
+                            isRangeSelectMode = !isRangeSelectMode
+                            if (isRangeSelectMode && activeCell != null) {
+                                rangeAnchor = activeRowListIdx to (activeCell?.columnIndex ?: 0)
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isRangeSelectMode) MaterialTheme.colorScheme.primaryContainer else Color(0xFFE2E8F0),
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SelectAll,
+                                contentDescription = "Range Select",
+                                tint = if (isRangeSelectMode) MaterialTheme.colorScheme.primary else Color(0xFF475569),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isRangeSelectMode) "Picking" else "Range",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isRangeSelectMode) MaterialTheme.colorScheme.primary else Color(0xFF475569)
+                            )
+                        }
+                    }
+
+                    // Quick Intelligence Dialog Trigger
+                    Surface(
+                        onClick = { showIntelligenceDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF10B981).copy(alpha = 0.16f),
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Analytics,
+                                contentDescription = "Quick Intelligence",
+                                tint = Color(0xFF059669),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (rangeStats != null && rangeStats.numericCount > 0) {
+                                    "Σ ${SheetIntelligenceEngine.formatNum(rangeStats.sum)}"
+                                } else {
+                                    "Tools"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF059669)
+                            )
+                        }
+                    }
 
                     // Toggle Charts button (if current sheet has charts)
                     if (currentSheet?.charts?.isNotEmpty() == true) {
@@ -475,6 +616,14 @@ fun XlsxViewerComponent(
                 }
             }
 
+            LaunchedEffect(pendingJumpRow) {
+                val rowTarget = pendingJumpRow
+                if (rowTarget != null) {
+                    sheetListState.animateScrollToItem(rowTarget.coerceAtLeast(0))
+                    pendingJumpRow = null
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -536,7 +685,8 @@ fun XlsxViewerComponent(
                         state = sheetListState,
                         modifier = Modifier.weight(1f, fill = false)
                     ) {
-                        items(currentSheet.rows, key = { it.rowIndex }) { row ->
+                        items(displayedRows.size, key = { idx -> displayedRows[idx].rowIndex }) { rListIdx ->
+                            val row = displayedRows[rListIdx]
                             val rowHeightDp = ((row.heightPt ?: currentSheet.defaultRowHeightPt) * 1.45f * animatedZoom)
                                 .coerceIn(10f, 360f).dp
 
@@ -571,7 +721,8 @@ fun XlsxViewerComponent(
 
                                     var c = 0
                                     while (c < maxCols) {
-                                        val merge = mergeCoverMap[row.rowIndex to c]
+                                        val colIdx = c
+                                        val merge = mergeCoverMap[row.rowIndex to colIdx]
                                         val isMergeOrigin = merge != null && merge.startRow == row.rowIndex && merge.startCol == c
                                         val isMergeContinuationRow = merge != null && merge.startRow < row.rowIndex && merge.startCol == c
                                         val spanEndCol = merge?.endCol?.coerceAtMost(maxCols - 1) ?: c
@@ -585,6 +736,8 @@ fun XlsxViewerComponent(
                                         val originCell = if (isMergeContinuationRow) mergeOriginCellMap[merge] else cell
 
                                         val isSelected = activeCell?.reference == cell?.reference && cell != null
+                                        val inRange = rangeSelection?.contains(rListIdx, c) == true
+                                        val isFrozenHighlight = (freezeTopRow && rListIdx == 0) || (freezeFirstCol && c == 0)
                                         val cellVal = if (isMergeContinuationRow) "" else cell?.value.orEmpty()
                                         val isMatch = !isMergeContinuationRow && searchQuery.isNotBlank() &&
                                             cellVal.contains(searchQuery, ignoreCase = true)
@@ -592,8 +745,10 @@ fun XlsxViewerComponent(
                                         val parsedBgColor = parseHexColorOrNull(originCell?.backgroundColorHex)
                                         val cellBgColor = when {
                                             isSelected -> if (isDark) Color(0xFF064E3B) else Color(0xFFD1FAE5)
+                                            inRange -> if (isDark) Color(0xFF065F46).copy(alpha = 0.55f) else Color(0xFFA7F3D0).copy(alpha = 0.55f)
                                             isMatch -> if (isDark) Color(0xFF713F12) else Color(0xFFFEF08A)
                                             parsedBgColor != null -> parsedBgColor
+                                            isFrozenHighlight -> if (isDark) Color(0xFF1E293B).copy(alpha = 0.65f) else Color(0xFFE2E8F0).copy(alpha = 0.55f)
                                             else -> Color.Transparent
                                         }
 
@@ -643,8 +798,8 @@ fun XlsxViewerComponent(
                                                 .heightIn(min = rowHeightDp)
                                                 .background(cellBgColor)
                                                 .drawBehind {
-                                                    if (isSelected) {
-                                                        val sw = 2.dp.toPx()
+                                                    if (isSelected || inRange) {
+                                                        val sw = if (isSelected) 2.dp.toPx() else 1.dp.toPx()
                                                         drawRect(
                                                             color = Color(0xFF059669),
                                                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = sw)
@@ -660,19 +815,27 @@ fun XlsxViewerComponent(
                                                 }
                                                 .combinedClickable(
                                                     onClick = {
-                                                        if (cell != null) {
-                                                            activeCell = cell
-                                                            onCellClicked(cell)
-                                                        } else if (originCell != null) {
-                                                            activeCell = originCell
-                                                            onCellClicked(originCell)
+                                                        val clickedCell = cell ?: originCell ?: ExcelCell(
+                                                            columnIndex = colIdx,
+                                                            reference = "${getColumnName(colIdx)}${row.rowIndex}",
+                                                            value = ""
+                                                        )
+                                                        if (isRangeSelectMode) {
+                                                            val anchor = rangeAnchor
+                                                            if (anchor == null) {
+                                                                rangeAnchor = rListIdx to colIdx
+                                                                rangeSelection = CellRangeSelection(rListIdx, colIdx, rListIdx, colIdx)
+                                                            } else {
+                                                                rangeSelection = CellRangeSelection(anchor.first, anchor.second, rListIdx, colIdx)
+                                                                rangeAnchor = null
+                                                                isRangeSelectMode = false
+                                                            }
                                                         } else {
-                                                            activeCell = ExcelCell(
-                                                                columnIndex = c,
-                                                                reference = "${getColumnName(c)}${row.rowIndex}",
-                                                                value = ""
-                                                            )
+                                                            rangeSelection = CellRangeSelection(rListIdx, colIdx, rListIdx, colIdx)
                                                         }
+                                                        activeRowListIdx = rListIdx
+                                                        activeCell = clickedCell
+                                                        onCellClicked(clickedCell)
                                                     },
                                                     onDoubleClick = {
                                                         targetZoom = if (targetZoom > 1.05f) 1f else 2f
@@ -908,6 +1071,54 @@ fun XlsxViewerComponent(
                     Text("Close")
                 }
             }
+        )
+    }
+
+    if (showIntelligenceDialog && currentSheet != null) {
+        val activeCol = activeCell?.columnIndex ?: 0
+        val sel = rangeSelection ?: CellRangeSelection(activeRowListIdx, activeCol, activeRowListIdx, activeCol)
+        val rangeLabel = "${SheetIntelligenceEngine.colIndexToLetters(sel.minCol)}${sel.minRow + 1}:${SheetIntelligenceEngine.colIndexToLetters(sel.maxCol)}${sel.maxRow + 1}"
+        val formulas = remember(currentSheet, sel) {
+            SheetIntelligenceEngine.collectFormulas(currentSheet, null)
+        }
+        ExcelIntelligenceDialog(
+            rangeLabel = rangeLabel,
+            activeColIndex = activeCol,
+            stats = rangeStats ?: SheetIntelligenceEngine.analyzeRange(displayedRows, sel),
+            formulas = formulas,
+            freezeTopRow = freezeTopRow,
+            freezeFirstCol = freezeFirstCol,
+            sortMode = sortMode,
+            filterOp = filterOp,
+            filterValueText = filterValueText,
+            onToggleFreezeTopRow = { freezeTopRow = !freezeTopRow },
+            onToggleFreezeFirstCol = { freezeFirstCol = !freezeFirstCol },
+            onSetSortMode = { mode ->
+                sortCol = activeCol
+                sortMode = mode
+            },
+            onApplyFilter = { op, valueText ->
+                filterCol = activeCol
+                filterOp = op
+                filterValueText = valueText
+            },
+            onCopyTable = {
+                val table = SheetIntelligenceEngine.formatRangeAsTable(displayedRows, sel)
+                clipboardManager.setText(AnnotatedString(table))
+                Toast.makeText(context, "Copied selection as table", Toast.LENGTH_SHORT).show()
+            },
+            onExportCsv = {
+                com.doclite.app.tools.PendingToolExportStore.pendingCsvContent =
+                    SheetIntelligenceEngine.formatRangeAsCsv(displayedRows, sel)
+                val base = currentSheet.name.ifBlank { "sheet" }
+                csvExportLauncher.launch("${base}_selection.csv")
+            },
+            onJumpToFormula = { entry ->
+                activeRowListIdx = entry.rowIdx
+                activeCell = displayedRows.getOrNull(entry.rowIdx)?.cells?.firstOrNull { it.columnIndex == entry.colIdx }
+                pendingJumpRow = entry.rowIdx
+            },
+            onDismiss = { showIntelligenceDialog = false }
         )
     }
 }

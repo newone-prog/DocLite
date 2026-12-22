@@ -476,7 +476,7 @@ fun AboutDocLiteScreen(
                                         modifier = Modifier.weight(1f),
                                         onClick = {
                                             try {
-                                                uriHandler.openUri("https://www.indusappstore.com/")
+                                                uriHandler.openUri("https://www.phonepeappstore.com/apps/productivity/doclite/com.doclite.app?page=details&id=com.doclite.app")
                                             } catch (_: Throwable) {
                                             }
                                         }

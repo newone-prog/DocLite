@@ -34,6 +34,8 @@ import com.doclite.app.ui.home.ExperimentLabsIntroDialog
 import com.doclite.app.ui.home.HomeScreen
 import com.doclite.app.ui.home.HomeViewModel
 import com.doclite.app.ui.ota.OtaUpdateFullScreen
+import com.doclite.app.model.DocumentType
+import com.doclite.app.ui.ota.ToolRedirectTarget
 import com.doclite.app.ui.ota.WhatsNewDialog
 import com.doclite.app.ui.remote.RemotePopupDialog
 import com.doclite.app.ui.remote.RemoteReviewDialog
@@ -66,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 val remotePopup by RemoteConfigManager.activePopup.collectAsState()
                 val remoteReview by RemoteConfigManager.activeReviewPrompt.collectAsState()
                 var openLabsTrigger by remember { mutableStateOf(0) }
+                var imageToPdfTrigger by remember { mutableStateOf(0) }
 
                 val notificationPermLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission()
@@ -144,13 +147,31 @@ class MainActivity : ComponentActivity() {
                         onShowWhatsNew = {
                             OtaUpdateManager.showCurrentWhatsNew(this@MainActivity)
                         },
-                        openLabsTrigger = openLabsTrigger
+                        openLabsTrigger = openLabsTrigger,
+                        imageToPdfTrigger = imageToPdfTrigger
                     )
 
                     if (whatsNewInfo != null) {
                         WhatsNewDialog(
                             info = whatsNewInfo!!,
-                            onDismiss = { OtaUpdateManager.dismissWhatsNew() }
+                            onDismiss = { OtaUpdateManager.dismissWhatsNew() },
+                            onTryTool = { target ->
+                                when (target) {
+                                    ToolRedirectTarget.IMAGE_TO_PDF -> imageToPdfTrigger++
+                                    ToolRedirectTarget.PDF_TOOL -> {
+                                        val match = homeViewModel.filteredRecents.value.firstOrNull { it.typeName == DocumentType.PDF.name }
+                                        if (match != null) openViewer(Uri.parse(match.uriString)) else openDocLauncher.launch(arrayOf("application/pdf"))
+                                    }
+                                    ToolRedirectTarget.DOCX_TOOL -> {
+                                        val match = homeViewModel.filteredRecents.value.firstOrNull { it.typeName == DocumentType.WORD.name || it.typeName == DocumentType.TEXT.name }
+                                        if (match != null) openViewer(Uri.parse(match.uriString)) else openDocLauncher.launch(arrayOf("*/*"))
+                                    }
+                                    ToolRedirectTarget.EXCEL_TOOL -> {
+                                        val match = homeViewModel.filteredRecents.value.firstOrNull { it.typeName == DocumentType.EXCEL.name }
+                                        if (match != null) openViewer(Uri.parse(match.uriString)) else openDocLauncher.launch(arrayOf("*/*"))
+                                    }
+                                }
+                            }
                         )
                     } else if (ExperimentLabsManager.showOneTimeLabsIntro) {
                         ExperimentLabsIntroDialog(

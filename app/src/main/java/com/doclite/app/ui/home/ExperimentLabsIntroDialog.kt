@@ -245,7 +245,7 @@ fun ExperimentLabsIntroDialog(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "v1.1.0 • BETA",
+                                    text = "v${com.doclite.app.BuildConfig.VERSION_NAME} • LABS",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = heroTitleColor

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -28,18 +29,37 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Merge
 import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Output
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Splitscreen
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,11 +91,20 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+enum class ToolRedirectTarget {
+    IMAGE_TO_PDF,
+    PDF_TOOL,
+    DOCX_TOOL,
+    EXCEL_TOOL
+}
+
 @Composable
 fun WhatsNewDialog(
     info: WhatsNewInfo,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onTryTool: (ToolRedirectTarget) -> Unit = {}
 ) {
+    var showToolkitGuide by remember { mutableStateOf(false) }
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
 
@@ -333,6 +362,48 @@ fun WhatsNewDialog(
                         }
                     }
 
+                    // Interactive Toolkit Guide Card -> opens inner popup explaining every tool
+                    Surface(
+                        onClick = { showToolkitGuide = true },
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFF6366F1).copy(alpha = if (isDark) 0.16f else 0.10f),
+                        border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ExpressiveHeroTile(
+                                size = 40.dp,
+                                bgColor = Color(0xFF6366F1),
+                                shape = CircleShape,
+                                icon = Icons.Default.DashboardCustomize,
+                                iconTint = Color.White,
+                                useScallopBadge = true
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Toolkit Guide & Try It Now",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Tap to see how every PDF, Docx, Excel & Image tool works",
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Open Toolkit Guide",
+                                tint = Color(0xFF6366F1)
+                            )
+                        }
+                    }
+
                     ReleaseNotesContent(rawNotes = info.releaseNotes)
                 }
 
@@ -341,8 +412,17 @@ fun WhatsNewDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 4.dp),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    OutlinedButton(
+                        onClick = { showToolkitGuide = true },
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Icon(Icons.Default.DashboardCustomize, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Toolkit Guide", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                    }
                     Button(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(999.dp),
@@ -353,6 +433,174 @@ fun WhatsNewDialog(
                     ) {
                         Text("Got it", fontWeight = FontWeight.SemiBold)
                     }
+                }
+            }
+        }
+    }
+
+    if (showToolkitGuide) {
+        ToolkitGuideDialog(
+            onDismiss = { showToolkitGuide = false },
+            onTryTool = { target ->
+                showToolkitGuide = false
+                onDismiss()
+                onTryTool(target)
+            }
+        )
+    }
+}
+
+private data class ToolkitGuideItem(
+    val title: String,
+    val usage: String,
+    val icon: ImageVector,
+    val accent: Color,
+    val target: ToolRedirectTarget
+)
+
+@Composable
+private fun ToolkitGuideDialog(
+    onDismiss: () -> Unit,
+    onTryTool: (ToolRedirectTarget) -> Unit
+) {
+    val isDark = isSystemInDarkTheme()
+    val groups = remember {
+        listOf(
+            "Home Screen" to listOf(
+                ToolkitGuideItem("Image to PDF", "Select multiple photos from your phone and combine them into one PDF.", Icons.Default.Collections, Color(0xFF0EA5E9), ToolRedirectTarget.IMAGE_TO_PDF)
+            ),
+            "PDF Toolkit (Beta)" to listOf(
+                ToolkitGuideItem("Smart PDF Organiser", "Visually reorder, rotate, duplicate, delete, or insert pages with undo/redo.", Icons.Default.DashboardCustomize, Color(0xFF6366F1), ToolRedirectTarget.PDF_TOOL),
+                ToolkitGuideItem("Fill & Sign", "Place text, dates, handwritten or imported signatures, ✓ and ✕ onto PDFs.", Icons.Default.Draw, Color(0xFF2563EB), ToolRedirectTarget.PDF_TOOL),
+                ToolkitGuideItem("Compress PDF", "Shrink PDF file size using 50 KB–1 MB presets or a custom KB target.", Icons.Default.Compress, Color(0xFF10B981), ToolRedirectTarget.PDF_TOOL),
+                ToolkitGuideItem("Merge & Split PDFs", "Combine multiple PDFs into one or split a PDF every N pages into a folder.", Icons.Default.Merge, Color(0xFF3B82F6), ToolRedirectTarget.PDF_TOOL),
+                ToolkitGuideItem("Extract Pages & PDF to Image", "Save selected page ranges as a new PDF or export pages as JPG/PNG images.", Icons.Default.Output, Color(0xFF8B5CF6), ToolRedirectTarget.PDF_TOOL),
+                ToolkitGuideItem("Watermark PDF", "Stamp custom diagonal or horizontal text with chosen opacity and color.", Icons.Default.PictureAsPdf, Color(0xFFEC4899), ToolRedirectTarget.PDF_TOOL),
+                ToolkitGuideItem("Extract Text & Images", "Copy or save selectable PDF text (.txt) and extract embedded JPG images.", Icons.Default.TextFields, Color(0xFF14B8A6), ToolRedirectTarget.PDF_TOOL)
+            ),
+            "DOCX & TXT Tools" to listOf(
+                ToolkitGuideItem("Reader Mode", "Comfortable eye-friendly reading view via the bottom-right 3-dot soft glass menu.", Icons.Default.AutoStories, Color(0xFF10B981), ToolRedirectTarget.DOCX_TOOL),
+                ToolkitGuideItem("Convert to PDF & Fill & Sign", "Convert Word/Text documents to PDF or sign them directly from the 3-dot menu.", Icons.Default.Description, Color(0xFFE53935), ToolRedirectTarget.DOCX_TOOL),
+                ToolkitGuideItem("Extract Text & Media", "Export clean plain text (.txt) or save all embedded images from Word files.", Icons.Default.PhotoLibrary, Color(0xFFF97316), ToolRedirectTarget.DOCX_TOOL),
+                ToolkitGuideItem("Dual Document", "Open two documents side-by-side for easy comparison.", Icons.Default.Splitscreen, Color(0xFF8B5CF6), ToolRedirectTarget.DOCX_TOOL)
+            ),
+            "Excel Quick Intelligence" to listOf(
+                ToolkitGuideItem("Sheet Analytics", "Tap any cell range to view Sum, Average, Median, Min/Max, % Change, StdDev & Duplicates.", Icons.Default.Analytics, Color(0xFF10B981), ToolRedirectTarget.EXCEL_TOOL),
+                ToolkitGuideItem("Freeze, Sort, Filter & CSV", "Freeze Row 1/Col A, sort A→Z/Z→A, filter numbers, inspect formulas & export CSV.", Icons.Default.TableChart, Color(0xFF3B82F6), ToolRedirectTarget.EXCEL_TOOL)
+            )
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.93f)
+                .heightIn(max = 680.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 10.dp,
+            shadowElevation = 20.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                if (isDark) listOf(Color(0xFF17133B), Color(0xFF1E2952))
+                                else listOf(Color(0xFFDCE6FF), Color(0xFFD1FAE5))
+                            )
+                        )
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = "TOOLKIT GUIDE • BETA",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color(0xFFBAC8FF) else Color(0xFF1E3A8A)
+                        )
+                        Text(
+                            text = "Every Tool Explained",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isDark) Color(0xFFE0E7FF) else Color(0xFF0F172A)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    groups.forEach { (groupTitle, items) ->
+                        Text(
+                            text = groupTitle,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        items.forEach { item ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = item.accent.copy(alpha = if (isDark) 0.13f else 0.08f),
+                                border = BorderStroke(1.dp, item.accent.copy(alpha = 0.24f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    ExpressiveHeroTile(
+                                        size = 34.dp,
+                                        bgColor = item.accent,
+                                        shape = RoundedCornerShape(11.dp),
+                                        icon = item.icon,
+                                        iconTint = Color.White,
+                                        useScallopBadge = false
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            item.usage,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 15.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { onTryTool(item.target) },
+                                        shape = CircleShape,
+                                        color = item.accent
+                                    ) {
+                                        Text(
+                                            text = "Try It Now",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Back") }
                 }
             }
         }

@@ -11,11 +11,15 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,13 +31,34 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Splitscreen
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -68,25 +93,38 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.doclite.app.model.DocumentType
+import com.doclite.app.tools.PendingToolExportStore
+import com.doclite.app.tools.Wave3ToolsEngine
+import com.doclite.app.tools.pdf.PdfPageSpec
+import com.doclite.app.tools.pdf.PdfToolsEngine
+import com.doclite.app.tools.pdf.Wave2PdfEngine
+import com.doclite.app.ui.tools.FillAndSignDialog
 import com.doclite.app.ui.components.DocumentInfoDialog
-import com.doclite.app.ui.components.DocumentTopBar
+import com.doclite.app.ui.components.ExpressiveHeroTile
+import com.doclite.app.ui.components.ExpressiveMenuRow
 import com.doclite.app.ui.components.PageJumpDialog
 import com.doclite.app.ui.components.SearchBarComponent
+import com.doclite.app.ui.components.ThemeToggleButton
+import com.doclite.app.ui.components.liquidGlass
 import com.doclite.app.ui.components.liquidGlassNavBar
 import com.doclite.app.ui.components.liquidglass.cameraCutoutBlurNoise
 import com.doclite.app.ui.theme.ThemeManager
 import com.doclite.app.ui.utils.DocxToPdfConverter
 import com.doclite.app.ui.utils.PrintUtils
 import com.doclite.app.ui.utils.UriUtils
+import com.doclite.app.ui.tools.PdfToolsSheetDialog
+import com.doclite.app.ui.tools.SmartPdfOrganiserDialog
 import com.doclite.app.ui.viewer.docx.DocxViewerComponent
 import com.doclite.app.ui.viewer.pdf.PdfViewerComponent
 import com.doclite.app.ui.viewer.pptx.PptxViewerComponent
 import com.doclite.app.ui.viewer.xlsx.XlsxViewerComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 @Composable
 fun ViewerScreen(
@@ -112,25 +150,337 @@ fun ViewerScreen(
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
+    var showPdfToolsDialog by remember { mutableStateOf(false) }
+    var showPdfOrganiserDialog by remember { mutableStateOf(false) }
+    var showFillAndSignDialog by remember { mutableStateOf(false) }
+    var docxMenuExpanded by remember { mutableStateOf(false) }
+    var docxReaderTrigger by remember { mutableIntStateOf(0) }
+    var wave2EditorUri by remember { mutableStateOf<Uri?>(null) }
+    var wave2EditorPageCount by remember { mutableIntStateOf(1) }
     var isSlideshowActive by remember { mutableStateOf(false) }
     var isExportingPdf by remember { mutableStateOf(false) }
+
+    // Activity-scoped PDF Toolkit launchers backed by PendingToolExportStore (survives always_finish_activities)
+    var activePdfToolJob by remember { mutableStateOf<Job?>(null) }
+    var pdfToolProgressText by remember { mutableStateOf<String?>(null) }
+    var extractedTextPreview by remember { mutableStateOf<String?>(null) }
+    val clipboardManager = LocalClipboardManager.current
+
+    val wave2ExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val srcUri = PendingToolExportStore.wave2SourceUri ?: uri
+        val overlays = PendingToolExportStore.wave2Overlays
+        PendingToolExportStore.wave2SourceUri = null
+        PendingToolExportStore.wave2Overlays = emptyList()
+        if (outUri != null) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    Wave2PdfEngine.exportProcessedPdf(
+                        context = context,
+                        sourceUri = srcUri,
+                        targetUri = outUri,
+                        overlays = overlays,
+                        onProgress = { c, t -> pdfToolProgressText = "Processing page $c / $t…" }
+                    )
+                    val outKb = (PdfToolsEngine.queryFileSize(context, outUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(context, "Saved PDF ($outKb KB)", Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                    Toast.makeText(context, "Cancelled", Toast.LENGTH_SHORT).show()
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "Wave2 export failed", t)
+                    Toast.makeText(context, "Export failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
+
+    val organiserExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val specs = PendingToolExportStore.organiserSpecs
+        PendingToolExportStore.organiserSpecs = emptyList()
+        if (outUri != null && specs.isNotEmpty()) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    PdfToolsEngine.buildPdfFromSpecs(
+                        context = context,
+                        specs = specs,
+                        targetUri = outUri,
+                        onProgress = { c, t -> pdfToolProgressText = "Saving page $c / $t…" }
+                    )
+                    val outKb = (PdfToolsEngine.queryFileSize(context, outUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(context, "Saved ${specs.size} pages ($outKb KB)", Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                    Toast.makeText(context, "Cancelled", Toast.LENGTH_SHORT).show()
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "Organiser export failed", t)
+                    Toast.makeText(context, "Save failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
+
+    val pdfCompressLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val srcUri = PendingToolExportStore.compressSourceUri ?: uri
+        val targetKb = PendingToolExportStore.compressTargetKb
+        PendingToolExportStore.compressSourceUri = null
+        if (outUri != null) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    val res = PdfToolsEngine.compressPdfToTarget(
+                        context = context,
+                        sourceUri = srcUri,
+                        targetUri = outUri,
+                        targetBytes = targetKb * 1024L,
+                        onProgress = { msg -> pdfToolProgressText = msg }
+                    )
+                    val outKb = (res.compressedBytes / 1024L).coerceAtLeast(1)
+                    val msg = if (res.hitTarget) {
+                        "Compressed to ${outKb} KB (target ${targetKb} KB)"
+                    } else {
+                        "Best compression: ${outKb} KB (target ${targetKb} KB)"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                    Toast.makeText(context, "Compression cancelled", Toast.LENGTH_SHORT).show()
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "Compress failed", t)
+                    Toast.makeText(context, "Compress failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
+
+    val pdfMergeSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val primary = PendingToolExportStore.mergePrimaryUri ?: uri
+        val extra = PendingToolExportStore.mergeExtraUris
+        PendingToolExportStore.mergePrimaryUri = null
+        PendingToolExportStore.mergeExtraUris = emptyList()
+        if (outUri != null && extra.isNotEmpty()) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    val allSpecs = mutableListOf<PdfPageSpec>()
+                    val sources = listOf(primary) + extra
+                    sources.forEachIndexed { sIdx, sUri ->
+                        val cnt = PdfToolsEngine.getPageCount(context, sUri)
+                        for (p in 0 until cnt) {
+                            allSpecs.add(PdfPageSpec("m_${sIdx}_$p", sUri, "PDF ${sIdx + 1}", p))
+                        }
+                    }
+                    PdfToolsEngine.buildPdfFromSpecs(
+                        context = context,
+                        specs = allSpecs,
+                        targetUri = outUri,
+                        onProgress = { c, t -> pdfToolProgressText = "Merging page $c / $t…" }
+                    )
+                    val outKb = (PdfToolsEngine.queryFileSize(context, outUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(context, "Merged ${sources.size} PDFs ($outKb KB)", Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "Merge failed", t)
+                    Toast.makeText(context, "Merge failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
+
+    val pdfMergePickLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            PendingToolExportStore.mergePrimaryUri = uri
+            PendingToolExportStore.mergeExtraUris = uris
+            pdfMergeSaveLauncher.launch("DocLite_Merged.pdf")
+        }
+    }
+
+    val pdfSplitTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        val srcUri = PendingToolExportStore.splitSourceUri ?: uri
+        val total = PendingToolExportStore.splitTotalPages
+        val chunk = PendingToolExportStore.splitEveryN.coerceIn(1, total.coerceAtLeast(1))
+        val title = PendingToolExportStore.splitTitle
+        PendingToolExportStore.splitSourceUri = null
+        if (treeUri != null && total > 0) {
+            val groups = (0 until total).chunked(chunk)
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    val created = PdfToolsEngine.splitPdfToTree(
+                        context = context,
+                        sourceUri = srcUri,
+                        baseName = title,
+                        pageGroups = groups,
+                        treeUri = treeUri,
+                        onProgress = { c, t -> pdfToolProgressText = "Splitting part $c / $t…" }
+                    )
+                    Toast.makeText(context, "Created $created split PDFs", Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "Split failed", t)
+                    Toast.makeText(context, "Split failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
+
+    val pdfExtractSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val srcUri = PendingToolExportStore.extractSourceUri ?: uri
+        val indices = PendingToolExportStore.extractIndices
+        val title = PendingToolExportStore.extractTitle
+        PendingToolExportStore.extractSourceUri = null
+        PendingToolExportStore.extractIndices = emptyList()
+        if (outUri != null && indices.isNotEmpty()) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    val specs = indices.map { p ->
+                        PdfPageSpec("ext_${p}_${UUID.randomUUID()}", srcUri, title, p)
+                    }
+                    PdfToolsEngine.buildPdfFromSpecs(
+                        context = context,
+                        specs = specs,
+                        targetUri = outUri,
+                        onProgress = { c, t -> pdfToolProgressText = "Extracting $c / $t…" }
+                    )
+                    val outKb = (PdfToolsEngine.queryFileSize(context, outUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(context, "Extracted ${specs.size} pages ($outKb KB)", Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "Extract failed", t)
+                    Toast.makeText(context, "Extract failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
 
     val createPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { targetUri: Uri? ->
-        val wordState = uiState as? ViewerUiState.WordLoaded
-        if (targetUri != null && wordState != null) {
+        val docToConvert = PendingToolExportStore.pendingDocxDocument
+            ?: (uiState as? ViewerUiState.WordLoaded)?.document
+        PendingToolExportStore.pendingDocxDocument = null
+        if (targetUri != null && docToConvert != null) {
             isExportingPdf = true
             coroutineScope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        DocxToPdfConverter.convertToUri(context, wordState.document, targetUri)
+                        DocxToPdfConverter.convertToUri(context, docToConvert, targetUri)
                     }
-                    Toast.makeText(context, "PDF exported successfully", Toast.LENGTH_SHORT).show()
+                    val outKb = (PdfToolsEngine.queryFileSize(context, targetUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(context, "PDF exported ($outKb KB)", Toast.LENGTH_LONG).show()
                 } catch (e: Throwable) {
+                    android.util.Log.e("DocLiteDocx2Pdf", "Convert to PDF failed", e)
                     Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
                 } finally {
                     isExportingPdf = false
+                }
+            }
+        }
+    }
+
+    val wave3WatermarkSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val srcUri = PendingToolExportStore.wave3SourceUri ?: uri
+        val config = PendingToolExportStore.wave3WatermarkConfig
+        PendingToolExportStore.wave3SourceUri = null
+        PendingToolExportStore.wave3WatermarkConfig = null
+        if (outUri != null && config != null) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    Wave3ToolsEngine.applyPdfWatermark(
+                        context = context,
+                        sourceUri = srcUri,
+                        targetUri = outUri,
+                        config = config,
+                        onProgress = { c, t -> pdfToolProgressText = "Watermarking $c / $t…" }
+                    )
+                    val outKb = (PdfToolsEngine.queryFileSize(context, outUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(context, "Watermarked PDF saved ($outKb KB)", Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                } catch (t: Throwable) {
+                    Toast.makeText(context, "Watermark failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
+                }
+            }
+        }
+    }
+
+    val wave3ExtractTextSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { outUri ->
+        val text = PendingToolExportStore.wave3ExtractText
+        PendingToolExportStore.wave3ExtractText = null
+        if (outUri != null && text != null) {
+            coroutineScope.launch {
+                try {
+                    Wave3ToolsEngine.writeTextToUri(context, text, outUri)
+                    Toast.makeText(context, "Text exported (${text.length} chars)", Toast.LENGTH_LONG).show()
+                } catch (t: Throwable) {
+                    Toast.makeText(context, "Export failed: ${t.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val wave3ExtractImagesTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        val srcUri = PendingToolExportStore.wave3SourceUri ?: uri
+        val isDocx = PendingToolExportStore.wave3ExtractIsDocx
+        PendingToolExportStore.wave3SourceUri = null
+        if (treeUri != null) {
+            activePdfToolJob?.cancel()
+            activePdfToolJob = coroutineScope.launch {
+                try {
+                    pdfToolProgressText = "Extracting images…"
+                    val saved = if (isDocx) {
+                        Wave3ToolsEngine.extractDocxImages(context, srcUri, treeUri)
+                    } else {
+                        Wave3ToolsEngine.extractPdfJpegImages(context, srcUri, treeUri)
+                    }
+                    val msg = if (saved > 0) "Extracted $saved images" else "No embedded images found"
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                } catch (_: CancellationException) {
+                } catch (t: Throwable) {
+                    Toast.makeText(context, "Extract images failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    pdfToolProgressText = null
+                    activePdfToolJob = null
                 }
             }
         }
@@ -224,10 +574,10 @@ fun ViewerScreen(
     val isFullscreen = isSlideshowActive || (!isTopNavVisible && !isSearchActive)
 
     // Dynamic top padding animation for document viewer:
-    // When not fullscreen, padding accommodates status bar + top nav bar so document never clashes behind it.
-    // When in fullscreen, padding animates to 0dp so document flows edge-to-edge into camera cutout area.
+    // Document fills up to the status bar so the floating top controls overlap cleanly on top of the document.
+    // When search bar is open, reserve space for the search bar; when fullscreen, flow edge-to-edge (0dp).
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val navBarHeight = if (isSearchActive) 124.dp else 64.dp
+    val navBarHeight = if (isSearchActive) 68.dp else 0.dp
     val totalTopPadding = statusBarHeight + navBarHeight
 
     val animatedTopPadding by animateDpAsState(
@@ -350,7 +700,9 @@ fun ViewerScreen(
                             document = state.document,
                             searchQuery = searchQuery,
                             activeMatchIndex = currentMatchIndex,
-                            onMatchCountChanged = { viewModel.updateSearchMatches(it) }
+                            onMatchCountChanged = { viewModel.updateSearchMatches(it) },
+                            readerToggleTrigger = docxReaderTrigger,
+                            showFloatingReaderButton = false
                         )
                     }
                     is ViewerUiState.ExcelLoaded -> {
@@ -442,7 +794,7 @@ fun ViewerScreen(
                 }
             }
 
-            // Auto-Hiding Upper Navigation Bar (Fully hidden in Slideshow and during Fullscreen Scroll)
+            // Auto-Hiding Upper Navigation Bar (Unified Floating Soft-Glass Controls for all viewers)
             AnimatedVisibility(
                 visible = !isFullscreen && !hideTopBar,
                 enter = slideInVertically(
@@ -455,21 +807,26 @@ fun ViewerScreen(
                 ) + fadeOut(animationSpec = tween(durationMillis = 280)),
                 modifier = Modifier.align(Alignment.TopCenter)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .liquidGlassNavBar(elevation = 8.dp)
-                ) {
-                DocumentTopBar(
-                    metadata = metadata,
+                FloatingViewerTopControls(
                     onBack = onBack,
+                    showSearch = metadata?.type != DocumentType.PDF,
                     onToggleSearch = { viewModel.toggleSearch() },
-                    onJumpPage = { showJumpDialog = true },
+                    onJumpPage = if (metadata?.type == DocumentType.PDF ||
+                        metadata?.type == DocumentType.EXCEL ||
+                        metadata?.type == DocumentType.POWERPOINT
+                    ) {
+                        { showJumpDialog = true }
+                    } else null,
+                    onStartSlideshow = if (metadata?.type == DocumentType.POWERPOINT) {
+                        { isSlideshowActive = true }
+                    } else null,
+                    onAddSplitDocument = if (metadata?.type != DocumentType.WORD && metadata?.type != DocumentType.TEXT) onAddSplitDocument else null,
                     onShare = {
                         metadata?.let { meta ->
                             UriUtils.shareDocument(context, meta.uri, null, meta.name)
                         }
                     },
+                    onShowInfo = { showInfoDialog = true },
                     onPrint = {
                         metadata?.let { meta ->
                             if (meta.type == DocumentType.PDF) {
@@ -484,48 +841,122 @@ fun ViewerScreen(
                             UriUtils.openWithAnotherApp(context, meta.uri, null)
                         }
                     },
-                    onShowInfo = { showInfoDialog = true },
-                    onConvertToPdf = if (metadata?.type == DocumentType.WORD && uiState is ViewerUiState.WordLoaded) {
-                        {
-                            val baseName = metadata?.name?.substringBeforeLast('.') ?: "document"
-                            createPdfLauncher.launch("$baseName.pdf")
-                        }
-                    } else null,
-                    onStartSlideshow = if (metadata?.type == DocumentType.POWERPOINT) {
-                        { isSlideshowActive = true }
-                    } else null,
-                    onAddSplitDocument = onAddSplitDocument
+                    isSearchActive = isSearchActive,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { viewModel.searchQuery.value = it },
+                    matchCount = searchMatchCount,
+                    currentMatchIndex = currentMatchIndex,
+                    onNextMatch = { viewModel.nextMatch() },
+                    onPrevMatch = { viewModel.prevMatch() }
                 )
+            }
 
-                if (isSearchActive) {
-                    SearchBarComponent(
-                        query = searchQuery,
-                        onQueryChange = { viewModel.searchQuery.value = it },
-                        matchCount = searchMatchCount,
-                        currentMatchIndex = currentMatchIndex,
-                        onNextMatch = { viewModel.nextMatch() },
-                        onPrevMatch = { viewModel.prevMatch() },
-                        onClose = { viewModel.toggleSearch() }
+        // Bottom-right M3 Expressive FAB for PDF Toolkit (clean scalloped badge, no dark outer outline)
+        if (metadata?.type == DocumentType.PDF && uiState is ViewerUiState.PdfLoaded && !isFullscreen) {
+            Surface(
+                onClick = { showPdfToolsDialog = true },
+                shape = CircleShape,
+                color = Color.Transparent,
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 18.dp, bottom = 22.dp)
+                    .size(54.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    ExpressiveHeroTile(
+                        size = 52.dp,
+                        bgColor = Color(0xFF6366F1),
+                        shape = CircleShape,
+                        icon = Icons.Default.Draw,
+                        iconTint = Color.White,
+                        useScallopBadge = true
                     )
                 }
+            }
+        }
 
-                // Sleek liquid glass bottom rim highlight
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    if (isDark) Color(0x3538BDF8) else Color(0x250284C7),
-                                    if (isDark) Color(0x50FFFFFF) else Color(0x400284C7),
-                                    if (isDark) Color(0x3538BDF8) else Color(0x250284C7),
-                                    Color.Transparent
-                                )
-                            )
+        // Bottom-right 3-dot Soft Glass Expanding Menu for DOCX & TXT (Reader Mode, Tools, Convert to PDF, Dual Document)
+        val wordLoadedState = uiState as? ViewerUiState.WordLoaded
+        if ((metadata?.type == DocumentType.WORD || metadata?.type == DocumentType.TEXT) && wordLoadedState != null && !isFullscreen) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 18.dp, bottom = 22.dp)
+            ) {
+                AnimatedVisibility(
+                    visible = docxMenuExpanded,
+                    enter = fadeIn(tween(200)) + expandVertically(expandFrom = Alignment.Bottom),
+                    exit = fadeOut(tween(160)) + shrinkVertically(shrinkTowards = Alignment.Bottom)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DocxSoftGlassPill(
+                            icon = Icons.Default.AutoStories,
+                            label = "Reader Mode",
+                            tint = Color(0xFF10B981),
+                            onClick = {
+                                docxMenuExpanded = false
+                                docxReaderTrigger++
+                            }
                         )
-                )
+                        DocxSoftGlassPill(
+                            icon = Icons.Default.Edit,
+                            label = "Tools",
+                            tint = Color(0xFF2563EB),
+                            onClick = {
+                                docxMenuExpanded = false
+                                showPdfToolsDialog = true
+                            }
+                        )
+                        DocxSoftGlassPill(
+                            icon = Icons.Default.PictureAsPdf,
+                            label = "Convert to PDF",
+                            tint = Color(0xFFE53935),
+                            onClick = {
+                                docxMenuExpanded = false
+                                PendingToolExportStore.pendingDocxDocument = wordLoadedState.document
+                                val baseName = metadata?.name?.substringBeforeLast('.') ?: "document"
+                                createPdfLauncher.launch("$baseName.pdf")
+                            }
+                        )
+                        if (onAddSplitDocument != null) {
+                            DocxSoftGlassPill(
+                                icon = Icons.Default.Splitscreen,
+                                label = "Dual Document",
+                                tint = Color(0xFF8B5CF6),
+                                onClick = {
+                                    docxMenuExpanded = false
+                                    onAddSplitDocument()
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = { docxMenuExpanded = !docxMenuExpanded },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                    modifier = Modifier
+                        .size(54.dp)
+                        .liquidGlass(shape = CircleShape, elevation = 12.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (docxMenuExpanded) Icons.Default.Close else Icons.Default.MoreVert,
+                            contentDescription = "Document Actions",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -565,6 +996,225 @@ fun ViewerScreen(
         )
     }
 
+    val pdfLoaded = uiState as? ViewerUiState.PdfLoaded
+    val wordLoaded = uiState as? ViewerUiState.WordLoaded
+    if (showPdfToolsDialog && (pdfLoaded != null || wordLoaded != null)) {
+        val docTitle = metadata?.name ?: if (wordLoaded != null) "Document.docx" else "Document.pdf"
+        val isDocx = wordLoaded != null
+        PdfToolsSheetDialog(
+            pdfTitle = docTitle,
+            pageCount = pdfLoaded?.parser?.pageCount ?: 1,
+            isDocxMode = isDocx,
+            onOpenOrganiser = { showPdfOrganiserDialog = true },
+            onOpenFillAndSign = {
+                if (pdfLoaded != null) {
+                    wave2EditorUri = uri
+                    wave2EditorPageCount = pdfLoaded.parser.pageCount
+                    showFillAndSignDialog = true
+                } else if (wordLoaded != null) {
+                    activePdfToolJob?.cancel()
+                    activePdfToolJob = coroutineScope.launch {
+                        try {
+                            pdfToolProgressText = "Preparing document for Fill & Sign…"
+                            val tmpUri = Wave2PdfEngine.convertDocxToTempPdfUri(context, wordLoaded.document)
+                            val cnt = PdfToolsEngine.getPageCount(context, tmpUri)
+                            wave2EditorUri = tmpUri
+                            wave2EditorPageCount = cnt.coerceAtLeast(1)
+                            showFillAndSignDialog = true
+                        } catch (_: CancellationException) {
+                        } catch (t: Throwable) {
+                            Toast.makeText(context, "Failed: ${t.message}", Toast.LENGTH_LONG).show()
+                        } finally {
+                            pdfToolProgressText = null
+                            activePdfToolJob = null
+                        }
+                    }
+                }
+            },
+            onStartCompress = { targetKb ->
+                PendingToolExportStore.compressSourceUri = uri
+                PendingToolExportStore.compressTargetKb = targetKb
+                val clean = docTitle.removeSuffix(".pdf")
+                pdfCompressLauncher.launch("${clean}_compressed.pdf")
+            },
+            onStartMerge = {
+                pdfMergePickLauncher.launch(arrayOf("application/pdf"))
+            },
+            onStartSplit = { everyN ->
+                PendingToolExportStore.splitSourceUri = uri
+                PendingToolExportStore.splitTitle = docTitle
+                PendingToolExportStore.splitTotalPages = pdfLoaded?.parser?.pageCount ?: 1
+                PendingToolExportStore.splitEveryN = everyN
+                pdfSplitTreeLauncher.launch(null)
+            },
+            onStartExtract = { indices ->
+                PendingToolExportStore.extractSourceUri = uri
+                PendingToolExportStore.extractTitle = docTitle
+                PendingToolExportStore.extractIndices = indices
+                val clean = docTitle.removeSuffix(".pdf")
+                pdfExtractSaveLauncher.launch("${clean}_extracted.pdf")
+            },
+            onStartPdfToImage = { indices, format ->
+                activePdfToolJob?.cancel()
+                activePdfToolJob = coroutineScope.launch {
+                    try {
+                        val saved = PdfToolsEngine.exportPagesToImages(
+                            context = context,
+                            sourceUri = uri,
+                            baseName = docTitle,
+                            pageIndices = indices,
+                            format = format,
+                            onProgress = { c, t -> pdfToolProgressText = "Saving image $c / $t…" }
+                        )
+                        Toast.makeText(context, "Saved $saved ${format.name} images to Pictures/DocLite", Toast.LENGTH_LONG).show()
+                    } catch (_: CancellationException) {
+                    } catch (t: Throwable) {
+                        android.util.Log.e("DocLitePdfTools", "PDF to Image failed", t)
+                        Toast.makeText(context, "Export failed: ${t.message}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        pdfToolProgressText = null
+                        activePdfToolJob = null
+                    }
+                }
+            },
+            onStartWatermark = { config ->
+                PendingToolExportStore.wave3SourceUri = uri
+                PendingToolExportStore.wave3WatermarkConfig = config
+                val clean = docTitle.removeSuffix(".pdf")
+                wave3WatermarkSaveLauncher.launch("${clean}_watermarked.pdf")
+            },
+            onStartExtractText = {
+                val wordDoc = (uiState as? ViewerUiState.WordLoaded)?.document
+                if (wordDoc != null) {
+                    val txt = Wave3ToolsEngine.extractDocxText(wordDoc)
+                    if (txt.isBlank()) {
+                        Toast.makeText(context, "No readable text found", Toast.LENGTH_SHORT).show()
+                    } else {
+                        extractedTextPreview = txt
+                    }
+                } else {
+                    activePdfToolJob?.cancel()
+                    activePdfToolJob = coroutineScope.launch {
+                        try {
+                            pdfToolProgressText = "Extracting text…"
+                            val txt = Wave3ToolsEngine.extractPdfText(context, uri)
+                            if (txt.isBlank()) {
+                                Toast.makeText(context, "No selectable text found (scanned or custom-encoded PDF)", Toast.LENGTH_LONG).show()
+                            } else {
+                                extractedTextPreview = txt
+                            }
+                        } catch (_: CancellationException) {
+                        } catch (t: Throwable) {
+                            Toast.makeText(context, "Extract text failed: ${t.message}", Toast.LENGTH_LONG).show()
+                        } finally {
+                            pdfToolProgressText = null
+                            activePdfToolJob = null
+                        }
+                    }
+                }
+            },
+            onStartExtractImages = {
+                PendingToolExportStore.wave3SourceUri = uri
+                PendingToolExportStore.wave3ExtractIsDocx = metadata?.type == DocumentType.WORD
+                wave3ExtractImagesTreeLauncher.launch(null)
+            },
+            onDismiss = { showPdfToolsDialog = false }
+        )
+    }
+
+    if (showPdfOrganiserDialog && pdfLoaded != null) {
+        SmartPdfOrganiserDialog(
+            initialUri = uri,
+            initialTitle = metadata?.name ?: "Document.pdf",
+            pageCount = pdfLoaded.parser.pageCount,
+            onExportSpecs = { specs, suggestedName ->
+                PendingToolExportStore.organiserSpecs = specs
+                organiserExportLauncher.launch(suggestedName)
+            },
+            onDismiss = { showPdfOrganiserDialog = false }
+        )
+    }
+
+    val activeWave2Uri = wave2EditorUri
+    if (showFillAndSignDialog && activeWave2Uri != null) {
+        FillAndSignDialog(
+            pdfUri = activeWave2Uri,
+            title = metadata?.name ?: "Document",
+            pageCount = wave2EditorPageCount,
+            onExport = { overlays, suggestedName ->
+                PendingToolExportStore.wave2SourceUri = activeWave2Uri
+                PendingToolExportStore.wave2Overlays = overlays
+                showFillAndSignDialog = false
+                wave2ExportLauncher.launch(suggestedName)
+            },
+            onDismiss = { showFillAndSignDialog = false }
+        )
+    }
+
+    if (extractedTextPreview != null) {
+        val textToShow = extractedTextPreview ?: ""
+        val base = (metadata?.name ?: "Document").substringBeforeLast('.')
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { extractedTextPreview = null },
+            title = { Text("Extracted Text", fontWeight = FontWeight.Bold) },
+            text = {
+                SelectionContainer {
+                    Text(
+                        text = textToShow,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(320.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    PendingToolExportStore.wave3ExtractText = textToShow
+                    extractedTextPreview = null
+                    wave3ExtractTextSaveLauncher.launch("${base}_text.txt")
+                }) {
+                    Text("Save .txt")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        clipboardManager.setText(AnnotatedString(textToShow))
+                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Copy All")
+                    }
+                    androidx.compose.material3.TextButton(onClick = { extractedTextPreview = null }) {
+                        Text("Close")
+                    }
+                }
+            }
+        )
+    }
+
+    if (pdfToolProgressText != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Processing PDF") },
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    Text(pdfToolProgressText ?: "")
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { activePdfToolJob?.cancel() }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     if (showJumpDialog) {
         val label = when (metadata?.type) {
             DocumentType.PDF -> "Page"
@@ -581,6 +1231,271 @@ fun ViewerScreen(
             },
             onDismiss = { showJumpDialog = false }
         )
+    }
+}
+
+@Composable
+private fun FloatingViewerTopControls(
+    onBack: () -> Unit,
+    showSearch: Boolean,
+    onToggleSearch: () -> Unit,
+    onJumpPage: (() -> Unit)?,
+    onStartSlideshow: (() -> Unit)?,
+    onAddSplitDocument: (() -> Unit)?,
+    onShare: () -> Unit,
+    onShowInfo: () -> Unit,
+    onPrint: () -> Unit,
+    onOpenWith: () -> Unit,
+    isSearchActive: Boolean,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    matchCount: Int,
+    currentMatchIndex: Int,
+    onNextMatch: () -> Unit,
+    onPrevMatch: () -> Unit
+) {
+    var twoDotExpanded by remember { mutableStateOf(false) }
+    val isDark = ThemeManager.isDarkMode.value
+    val glassContainerColor = if (isDark) {
+        Color(0xFF0F172A).copy(alpha = 0.46f)
+    } else {
+        Color(0xFFFFFFFF).copy(alpha = 0.62f)
+    }
+    val glassBorder = androidx.compose.foundation.BorderStroke(
+        width = 1.dp,
+        color = if (isDark) Color.White.copy(alpha = 0.24f) else Color(0xFF0F172A).copy(alpha = 0.16f)
+    )
+    val iconTint = if (isDark) Color.White else Color(0xFF0F172A)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left: Circular transparent soft-glass Back button
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = glassContainerColor,
+                border = glassBorder,
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Right: Horizontal oval transparent soft-glass capsule (Slideshow if PPT, Theme, Search if supported, 2-dot menu)
+            Surface(
+                shape = CircleShape,
+                color = glassContainerColor,
+                border = glassBorder,
+                shadowElevation = 4.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onStartSlideshow != null) {
+                        IconButton(onClick = onStartSlideshow, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Start Slideshow",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+
+                    ThemeToggleButton()
+
+                    if (showSearch) {
+                        IconButton(onClick = onToggleSearch, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search",
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Box {
+                        IconButton(onClick = { twoDotExpanded = true }, modifier = Modifier.size(40.dp)) {
+                            Canvas(modifier = Modifier.size(18.dp)) {
+                                val cx = size.width / 2f
+                                val r = 2.2.dp.toPx()
+                                drawCircle(color = iconTint, radius = r, center = Offset(cx, size.height * 0.34f))
+                                drawCircle(color = iconTint, radius = r, center = Offset(cx, size.height * 0.66f))
+                            }
+                        }
+
+                        MaterialTheme(shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(22.dp))) {
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = twoDotExpanded,
+                                onDismissRequest = { twoDotExpanded = false },
+                                modifier = Modifier
+                                    .width(232.dp)
+                                    .liquidGlass(shape = RoundedCornerShape(22.dp), elevation = 14.dp)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                            ) {
+                                if (onJumpPage != null) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = {
+                                            ExpressiveMenuRow(
+                                                icon = Icons.Default.SwapVert,
+                                                badgeColor = Color(0xFF0EA5E9),
+                                                badgeShape = RoundedCornerShape(12.dp),
+                                                useScallop = false,
+                                                title = "Jump to Page",
+                                                subtitle = "Go to page, slide or sheet"
+                                            )
+                                        },
+                                        onClick = { twoDotExpanded = false; onJumpPage() }
+                                    )
+                                }
+                                if (onAddSplitDocument != null) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = {
+                                            ExpressiveMenuRow(
+                                                icon = Icons.Default.Splitscreen,
+                                                badgeColor = Color(0xFF8B5CF6),
+                                                badgeShape = CircleShape,
+                                                useScallop = true,
+                                                title = "Dual Document",
+                                                subtitle = "Open side-by-side"
+                                            )
+                                        },
+                                        onClick = { twoDotExpanded = false; onAddSplitDocument() }
+                                    )
+                                }
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        ExpressiveMenuRow(
+                                            icon = Icons.Default.Share,
+                                            badgeColor = Color(0xFF4285F4),
+                                            badgeShape = RoundedCornerShape(12.dp),
+                                            useScallop = false,
+                                            title = "Share",
+                                            subtitle = "Send document file"
+                                        )
+                                    },
+                                    onClick = { twoDotExpanded = false; onShare() }
+                                )
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        ExpressiveMenuRow(
+                                            icon = Icons.Default.Info,
+                                            badgeColor = Color(0xFF5E6AD2),
+                                            badgeShape = CircleShape,
+                                            useScallop = true,
+                                            title = "Doc Info",
+                                            subtitle = "File size & metadata"
+                                        )
+                                    },
+                                    onClick = { twoDotExpanded = false; onShowInfo() }
+                                )
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        ExpressiveMenuRow(
+                                            icon = Icons.Default.Print,
+                                            badgeColor = Color(0xFF34A853),
+                                            badgeShape = CircleShape,
+                                            useScallop = true,
+                                            title = "Print",
+                                            subtitle = "System print service"
+                                        )
+                                    },
+                                    onClick = { twoDotExpanded = false; onPrint() }
+                                )
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        ExpressiveMenuRow(
+                                            icon = Icons.AutoMirrored.Filled.OpenInNew,
+                                            badgeColor = Color(0xFFFB8C00),
+                                            badgeShape = RoundedCornerShape(12.dp),
+                                            useScallop = false,
+                                            title = "Open with...",
+                                            subtitle = "Use external app"
+                                        )
+                                    },
+                                    onClick = { twoDotExpanded = false; onOpenWith() }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isSearchActive) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlass(shape = RoundedCornerShape(20.dp), elevation = 10.dp)
+            ) {
+                SearchBarComponent(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    matchCount = matchCount,
+                    currentMatchIndex = currentMatchIndex,
+                    onNextMatch = onNextMatch,
+                    onPrevMatch = onPrevMatch,
+                    onClose = onToggleSearch
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocxSoftGlassPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.liquidGlass(shape = CircleShape, elevation = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ExpressiveHeroTile(
+                size = 30.dp,
+                bgColor = tint,
+                shape = CircleShape,
+                icon = icon,
+                iconTint = Color.White,
+                useScallopBadge = true
+            )
+            Text(
+                text = label,
+                fontSize = 12.5.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+        }
     }
 }
 

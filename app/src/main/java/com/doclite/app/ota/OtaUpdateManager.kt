@@ -33,6 +33,7 @@ object OtaUpdateManager {
     private const val KEY_INSTALLED_WHATS_NEW_VER = "installed_whats_new_version"
     private const val KEY_INSTALLED_WHATS_NEW_NOTES = "installed_whats_new_notes"
     private const val KEY_INSTALLED_WHATS_NEW_DATE = "installed_whats_new_date"
+    private const val KEY_SHOWN_WHATS_NEW_VER = "shown_whats_new_ver"
     private const val OTA_APK_FILENAME = "DocLite-update.apk"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -55,15 +56,19 @@ object OtaUpdateManager {
     fun onAppLaunched(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_OTA, Context.MODE_PRIVATE)
         val lastCode = prefs.getInt(KEY_LAST_VERSION_CODE, -1)
+        val lastVer = prefs.getString(KEY_INSTALLED_WHATS_NEW_VER, null)?.removePrefix("v")
+        val shownVer = prefs.getString(KEY_SHOWN_WHATS_NEW_VER, null)?.removePrefix("v")
         val currentCode = BuildConfig.VERSION_CODE
-        val currentVer = BuildConfig.VERSION_NAME
+        val currentVer = BuildConfig.VERSION_NAME.removePrefix("v")
 
-        if (lastCode != currentCode) {
+        val shouldShowUpdateWhatsNew = shownVer != currentVer
+
+        if (lastCode != currentCode || (lastVer != null && lastVer != currentVer) || shouldShowUpdateWhatsNew) {
             cleanupAllCachesAndTemps(context, clearAllCache = true)
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             nm?.cancel(OtaNotificationHelper.NOTIFICATION_ID_UPDATE)
 
-            val pendingVer = prefs.getString(KEY_PENDING_WHATS_NEW_VER, null)
+            val pendingVer = prefs.getString(KEY_PENDING_WHATS_NEW_VER, null)?.removePrefix("v")
             val pendingNotes = prefs.getString(KEY_PENDING_WHATS_NEW_NOTES, null)
             val pendingDate = prefs.getString(KEY_PENDING_WHATS_NEW_DATE, "") ?: ""
 
@@ -78,13 +83,18 @@ object OtaUpdateManager {
                 .putString(KEY_INSTALLED_WHATS_NEW_VER, currentVer)
                 .putString(KEY_INSTALLED_WHATS_NEW_NOTES, notesToShow)
                 .putString(KEY_INSTALLED_WHATS_NEW_DATE, pendingDate)
+                .apply {
+                    if (shouldShowUpdateWhatsNew) {
+                        putString(KEY_SHOWN_WHATS_NEW_VER, currentVer)
+                    }
+                }
                 .remove(KEY_PENDING_WHATS_NEW_VER)
                 .remove(KEY_PENDING_WHATS_NEW_NOTES)
                 .remove(KEY_PENDING_WHATS_NEW_DATE)
                 .apply()
 
             _state.value = OtaDownloadState.Idle
-            if (lastCode != -1 && notesToShow.isNotBlank()) {
+            if (shouldShowUpdateWhatsNew && notesToShow.isNotBlank()) {
                 _whatsNew.value = WhatsNewInfo(
                     versionName = currentVer,
                     releaseNotes = notesToShow,
@@ -128,16 +138,16 @@ object OtaUpdateManager {
 
     private fun builtInReleaseNotes(versionName: String): String = """
         ### New Features
-        - Material 3 Expressive Home Makeover: Redesigned Home screen with scalloped app badge, blueprint-grid Open Document hero card, 2x2 format tiles, and color-coded pill filter chips
-        - Dark Mode Purple-Black Gradient & Grain: Deep black and dark purple Gaussian-blurred gradient with subtle film-grain noise on the Dark Mode Home screen
-        - Soft Liquid Glass Recents & Menus: Redesigned Recent Documents cards with scalloped format badges and Liquid Glass action pills, plus M3 Expressive 3-dots menus
-        - M3 Expressive Document Nav Bar & Adaptive Reader: Redesigned document top bar with tonal Back pill and upgraded Adaptive Reader controls with blueprint header and wavy-clean pills
-        - Unified M3 Expressive OTA Screen: Seamless full-screen OTA downloader with rotating scalloped centerpiece, wavy download progress bar, and trust chips
+        - Complete PDF & Docx Toolkit (Beta): Smart PDF Organiser (rearrange, rotate, duplicate, delete, insert, undo/redo), Fill & Sign, Compress (50 KB–1 MB), Merge, Split, Extract Pages, PDF to Image, Watermark PDF, Extract Text & Extract Images
+        - Home Screen Image to PDF (Beta): New quick card right under Open any document to combine photos into a PDF without opening a file first
+        - Excel Quick Intelligence (Beta): Sheet Analytics with Sum, Average, Median, Min/Max, % Change, StdDev, Duplicates, Freeze Panes, Sort, Numerical Filter, Formula Inspector & CSV Export
+        - Unified Floating Soft-Glass Nav: Translucent, contrast-adjusted floating top bar across PDF, Excel, PPT, DOCX & TXT viewers with zero top gap
+        - Reader Mode for DOCX & TXT: Bottom-right 3-dot soft glass menu with Reader Mode, Tools, Convert to PDF & Dual Document
 
         ### Bug Fixes
-        - Fixed External Recent Permissions: Resolved "does not have the permission to content://" error when reopening WhatsApp, Telegram, or Gmail files from Recent Documents after temporary grants expire
-        - Fixed Dark Mode Text Contrast: Fixed feature title contrast in Experiment Labs toggle cards and Recent Documents header over the dark gradient
-        - Synced In-App Theme Detection: Updated M3 Expressive hero banners to follow the in-app Light/Dark Theme Toggle
+        - Fixed SAF 0 KB Exports: Reliable temp-file + write-truncate streaming across Smart PDF Organiser, Convert to PDF, Compress, Watermark & Fill & Sign
+        - Improved PDF Extract Text: Added /ToUnicode CMap & BT/ET cursor tracking with selectable Copy All & Save .txt preview
+        - Updated PhonePe Appstore link in About & refreshed DocLite app icon
     """.trimIndent()
 
     /**

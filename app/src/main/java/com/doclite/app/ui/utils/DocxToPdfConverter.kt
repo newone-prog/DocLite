@@ -53,10 +53,24 @@ object DocxToPdfConverter {
         document: WordDocumentModel,
         targetUri: Uri
     ) {
-        val output = context.contentResolver.openOutputStream(targetUri)
-            ?: throw IllegalStateException("Cannot open destination PDF stream")
-        output.use { stream ->
-            convert(document, stream)
+        val tempFile = java.io.File.createTempFile("doclite_docx2pdf_", ".pdf", context.cacheDir)
+        try {
+            java.io.FileOutputStream(tempFile).use { fos ->
+                convert(document, fos)
+                fos.flush()
+            }
+            val output = try {
+                context.contentResolver.openOutputStream(targetUri, "wt")
+            } catch (_: Throwable) {
+                null
+            } ?: context.contentResolver.openOutputStream(targetUri)
+                ?: throw IllegalStateException("Cannot open destination PDF stream")
+            output.use { stream ->
+                tempFile.inputStream().use { inp -> inp.copyTo(stream) }
+                stream.flush()
+            }
+        } finally {
+            tempFile.delete()
         }
     }
 

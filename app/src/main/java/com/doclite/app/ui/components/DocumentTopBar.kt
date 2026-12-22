@@ -17,7 +17,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -68,7 +70,7 @@ fun DocumentTopBar(
     onPrint: () -> Unit,
     onOpenWith: () -> Unit,
     onShowInfo: () -> Unit,
-    onConvertToPdf: (() -> Unit)? = null,
+    onOpenPdfTools: (() -> Unit)? = null,
     onStartSlideshow: (() -> Unit)? = null,
     onAddSplitDocument: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -207,21 +209,21 @@ fun DocumentTopBar(
                             .liquidGlass(shape = RoundedCornerShape(24.dp), elevation = 14.dp)
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
                     ) {
-                        if (onConvertToPdf != null) {
+                        if (onOpenPdfTools != null) {
                             DropdownMenuItem(
                                 text = {
                                     ExpressiveMenuRow(
-                                        icon = Icons.Default.PictureAsPdf,
-                                        badgeColor = Color(0xFFE53935),
+                                        icon = Icons.Default.Edit,
+                                        badgeColor = Color(0xFF6366F1),
                                         badgeShape = CircleShape,
                                         useScallop = true,
-                                        title = "Convert to PDF",
-                                        subtitle = "Export formatted PDF"
+                                        title = "PDF Tools (Beta)",
+                                        subtitle = "Organise, merge, split, compress"
                                     )
                                 },
                                 onClick = {
                                     menuExpanded = false
-                                    onConvertToPdf()
+                                    onOpenPdfTools()
                                 }
                             )
                         }

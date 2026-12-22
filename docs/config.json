@@ -26,7 +26,7 @@
     "actions": [
       {
         "label": "PhonePe Store",
-        "url": "https://www.indusappstore.com/",
+        "url": "https://admissions.ibsindia.org/ibsat/index.aspx?utm_source=&utm_campaign=IBSAT%2026&utm_medium=&utm_reg=",
         "iconUrl": "https://newone-prog.github.io/DocLite/assets/phonepe_store.png",
         "colorHex": "#5F259F"
       },
@@ -46,8 +46,8 @@
       "id": "phonepe_indus",
       "name": "PhonePe Appstore",
       "subtitle": "Official Indian Android Marketplace",
-      "url": "https://www.indusappstore.com/",
-      "reviewUrl": "https://www.indusappstore.com/",
+      "url": "https://admissions.ibsindia.org/ibsat/index.aspx?utm_source=&utm_campaign=IBSAT%2026&utm_medium=&utm_reg=",
+      "reviewUrl": "https://admissions.ibsindia.org/ibsat/index.aspx?utm_source=&utm_campaign=IBSAT%2026&utm_medium=&utm_reg=#rate",
       "iconUrl": "https://newone-prog.github.io/DocLite/assets/phonepe_store.png",
       "accentColorHex": "#5F259F"
     },
@@ -69,7 +69,7 @@
     "message": "A quick rating on PhonePe Appstore or Uptodown helps more people discover DocLite.",
     "minOpens": 3,
     "primaryStoreName": "Rate on Store",
-    "primaryStoreUrl": "https://www.indusappstore.com/",
+    "primaryStoreUrl": "https://admissions.ibsindia.org/ibsat/index.aspx?utm_source=&utm_campaign=IBSAT%2026&utm_medium=&utm_reg=#rate",
     "laterButtonText": "Maybe Later",
     "showOnce": true
   },

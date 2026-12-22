@@ -1,6 +1,10 @@
 package com.doclite.app.ui.home
 
 import android.net.Uri
+import android.widget.Toast
+import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -41,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
@@ -66,6 +71,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -131,7 +137,8 @@ fun HomeScreen(
     otaState: OtaDownloadState = OtaDownloadState.Idle,
     onOtaIconClick: () -> Unit = {},
     onShowWhatsNew: () -> Unit = {},
-    openLabsTrigger: Int = 0
+    openLabsTrigger: Int = 0,
+    imageToPdfTrigger: Int = 0
 ) {
     val recents by viewModel.filteredRecents.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
@@ -145,6 +152,45 @@ fun HomeScreen(
     var showMarketplacesDialog by remember { mutableStateOf(false) }
     val marketplaces by com.doclite.app.remote.RemoteConfigManager.marketplaces.collectAsState()
     val homeContext = androidx.compose.ui.platform.LocalContext.current
+    val homeScope = androidx.compose.runtime.rememberCoroutineScope()
+    var imageToPdfProgress by remember { mutableStateOf<String?>(null) }
+    val homeImagesSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { outUri ->
+        val imgs = com.doclite.app.tools.PendingToolExportStore.imageToPdfUris
+        com.doclite.app.tools.PendingToolExportStore.imageToPdfUris = emptyList()
+        if (outUri != null && imgs.isNotEmpty()) {
+            homeScope.launch {
+                try {
+                    com.doclite.app.tools.pdf.PdfToolsEngine.imagesToPdf(
+                        context = homeContext,
+                        imageUris = imgs,
+                        targetUri = outUri,
+                        onProgress = { c, t -> imageToPdfProgress = "Adding photo $c / $t…" }
+                    )
+                    val outKb = (com.doclite.app.tools.pdf.PdfToolsEngine.queryFileSize(homeContext, outUri) / 1024L).coerceAtLeast(1)
+                    Toast.makeText(homeContext, "Created PDF from ${imgs.size} photos ($outKb KB)", Toast.LENGTH_LONG).show()
+                } catch (t: Throwable) {
+                    Toast.makeText(homeContext, "Image to PDF failed: ${t.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    imageToPdfProgress = null
+                }
+            }
+        }
+    }
+    val homeImagesPickLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            com.doclite.app.tools.PendingToolExportStore.imageToPdfUris = uris
+            homeImagesSaveLauncher.launch("DocLite_Photos.pdf")
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(imageToPdfTrigger) {
+        if (imageToPdfTrigger > 0) {
+            homeImagesPickLauncher.launch(arrayOf("image/*"))
+        }
+    }
     var showLabsNudge by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (com.doclite.app.remote.RemoteConfigManager.labsNudgesEnabled &&
@@ -300,7 +346,7 @@ fun HomeScreen(
                                         badgeShape = CircleShape,
                                         useScallop = true,
                                         title = "Experiment Labs",
-                                        subtitle = "$activeLabsCount/3 beta features active"
+                                        subtitle = "$activeLabsCount/3 features active"
                                     )
                                 },
                                 onClick = {
@@ -434,6 +480,94 @@ fun HomeScreen(
                 onOpenFile = onOpenFile,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
             )
+
+            // Compact Bento Grid Image to PDF Card Banner right under Open Document banner
+            Surface(
+                onClick = { homeImagesPickLauncher.launch(arrayOf("image/*")) },
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFF0EA5E9).copy(alpha = if (isDarkHome) 0.14f else 0.09f),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Color(0xFF0EA5E9).copy(alpha = if (isDarkHome) 0.30f else 0.24f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    ExpressiveBlueprintGrid(
+                        lineColor = Color(0xFF0EA5E9).copy(alpha = if (isDarkHome) 0.07f else 0.06f),
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawCircle(
+                            color = Color(0xFF0EA5E9).copy(alpha = 0.10f),
+                            radius = 48.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.85f)
+                        )
+                        drawCircle(
+                            color = Color(0xFF38BDF8).copy(alpha = 0.18f),
+                            radius = 26.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.86f, size.height * 0.18f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ExpressiveHeroTile(
+                            size = 42.dp,
+                            bgColor = Color(0xFF0EA5E9),
+                            shape = CircleShape,
+                            icon = Icons.Default.Collections,
+                            iconTint = Color.White,
+                            useScallopBadge = true
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF0EA5E9).copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = "TOOL • BETA",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDarkHome) Color(0xFF7DD3FC) else Color(0xFF0284C7),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = "Image to PDF",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDarkHome) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = "Combine photos into a clean PDF",
+                                fontSize = 11.5.sp,
+                                color = if (isDarkHome) Color(0xFF94A3B8) else Color(0xFF475569)
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF0EA5E9)
+                        ) {
+                            Text(
+                                text = "Create",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
             // M3 Expressive Pill Filter Chips Bar
             LazyRow(
@@ -603,6 +737,23 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (imageToPdfProgress != null) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Creating PDF") },
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    Text(imageToPdfProgress ?: "")
+                }
+            },
+            confirmButton = {}
+        )
     }
 
     if (showClearConfirm) {
@@ -1121,7 +1272,7 @@ private fun ExperimentLabsDialog(onDismiss: () -> Unit) {
                                 color = heroInk.copy(alpha = 0.14f)
                             ) {
                                 Text(
-                                    text = "$activeCount/3 ACTIVE • BETA",
+                                    text = "$activeCount/3 ACTIVE • v${com.doclite.app.BuildConfig.VERSION_NAME}",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = heroInk,
