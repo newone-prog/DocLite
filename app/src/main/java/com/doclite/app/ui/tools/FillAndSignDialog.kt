@@ -15,7 +15,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +47,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -46,7 +54,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -61,6 +68,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -110,6 +121,9 @@ fun FillAndSignDialog(
     pdfUri: Uri,
     title: String,
     pageCount: Int,
+    initialPage: Int = 0,
+    initialOverlays: List<PdfOverlayElement> = emptyList(),
+    onRequestImportImage: (currentPage: Int, currentOverlays: List<PdfOverlayElement>) -> Unit = { _, _ -> },
     onExport: (overlays: List<PdfOverlayElement>, suggestedName: String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -117,39 +131,14 @@ fun FillAndSignDialog(
     val isDark = ThemeManager.isDarkMode.value
     val primaryText = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
 
-    var currentPage by remember { mutableIntStateOf(0) }
+    var currentPage by remember { mutableIntStateOf(initialPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) }
     var pageBitmap by remember(currentPage) { mutableStateOf<Bitmap?>(null) }
-    val overlays = remember { mutableStateListOf<PdfOverlayElement>() }
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    val overlays = remember { mutableStateListOf<PdfOverlayElement>().apply { addAll(initialOverlays) } }
+    var selectedId by remember { mutableStateOf<String?>(initialOverlays.lastOrNull()?.id) }
 
     var showTextPrompt by remember { mutableStateOf(false) }
     var promptText by remember { mutableStateOf("") }
     var showSignaturePad by remember { mutableStateOf(false) }
-
-    val importSigLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { imgUri ->
-        if (imgUri != null) {
-            val bmp = Wave2PdfEngine.decodeSignatureBitmap(context, imgUri)
-            if (bmp != null) {
-                val id = "sig_${UUID.randomUUID()}"
-                overlays.add(
-                    PdfOverlayElement(
-                        id = id,
-                        pageIndex = currentPage,
-                        kind = OverlayKind.SIGNATURE,
-                        normX = 0.5f,
-                        normY = 0.72f,
-                        scale = 1f,
-                        bitmap = bmp
-                    )
-                )
-                selectedId = id
-            } else {
-                Toast.makeText(context, "Could not decode signature image", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
 
     LaunchedEffect(pdfUri, currentPage) {
         pageBitmap = try {
@@ -254,12 +243,64 @@ fun FillAndSignDialog(
                         }
                     }
 
-                    // Interactive Page Canvas
+                    // Interactive Page Canvas:
+                    // - 2-finger pinch ANYWHERE zooms/pans the page (intercepted at Initial pass so overlays never conflict)
+                    // - 1-finger drag on an overlay moves it; 1-finger drag on corner handle resizes it
+                    var pageZoom by remember(currentPage) { mutableStateOf(1f) }
+                    var pagePanX by remember(currentPage) { mutableStateOf(0f) }
+                    var pagePanY by remember(currentPage) { mutableStateOf(0f) }
+
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .pointerInput(currentPage) {
+                                detectTapGestures(
+                                    onTap = { selectedId = null },
+                                    onDoubleTap = {
+                                        pageZoom = 1f
+                                        pagePanX = 0f
+                                        pagePanY = 0f
+                                    }
+                                )
+                            }
+                            .pointerInput(currentPage) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    do {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val pressedCount = event.changes.count { it.pressed }
+                                        if (pressedCount >= 2) {
+                                            val zoom = event.calculateZoom()
+                                            val pan = event.calculatePan()
+                                            val newZoom = (pageZoom * zoom).coerceIn(1f, 4.5f)
+                                            if (newZoom <= 1.02f) {
+                                                pageZoom = 1f
+                                                pagePanX = 0f
+                                                pagePanY = 0f
+                                            } else {
+                                                val maxPanX = (size.width * (newZoom - 1f)) / 2f
+                                                val maxPanY = (size.height * (newZoom - 1f)) / 2f
+                                                pageZoom = newZoom
+                                                pagePanX = (pagePanX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                                pagePanY = (pagePanY + pan.y).coerceIn(-maxPanY, maxPanY)
+                                            }
+                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                        } else if (pressedCount == 1 && pageZoom > 1.02f && selectedId == null) {
+                                            val pan = event.calculatePan()
+                                            if (pan != androidx.compose.ui.geometry.Offset.Zero) {
+                                                val maxPanX = (size.width * (pageZoom - 1f)) / 2f
+                                                val maxPanY = (size.height * (pageZoom - 1f)) / 2f
+                                                pagePanX = (pagePanX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                                pagePanY = (pagePanY + pan.y).coerceIn(-maxPanY, maxPanY)
+                                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                            }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = pageBitmap
@@ -268,6 +309,12 @@ fun FillAndSignDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(aspect)
+                                .graphicsLayer {
+                                    scaleX = pageZoom
+                                    scaleY = pageZoom
+                                    translationX = pagePanX
+                                    translationY = pagePanY
+                                }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.White)
                                 .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(14.dp))
@@ -305,31 +352,38 @@ fun FillAndSignDialog(
                                             RoundedCornerShape(8.dp)
                                         )
                                         .pointerInput(el.id, pageW, pageH) {
-                                            detectDragGestures { change, drag ->
-                                                change.consume()
-                                                val idx = overlays.indexOfFirst { it.id == el.id }
-                                                if (idx >= 0) {
-                                                    val cur = overlays[idx]
-                                                    overlays[idx] = cur.copy(
-                                                        normX = (cur.normX + drag.x / pageW).coerceIn(0.05f, 0.95f),
-                                                        normY = (cur.normY + drag.y / pageH).coerceIn(0.05f, 0.95f)
-                                                    )
+                                            detectDragGestures(
+                                                onDragStart = { selectedId = el.id },
+                                                onDrag = { change, drag ->
+                                                    change.consume()
+                                                    val idx = overlays.indexOfFirst { it.id == el.id }
+                                                    if (idx >= 0) {
+                                                        val cur = overlays[idx]
+                                                        overlays[idx] = cur.copy(
+                                                            normX = (cur.normX + drag.x / pageW).coerceIn(0.05f, 0.95f),
+                                                            normY = (cur.normY + drag.y / pageH).coerceIn(0.05f, 0.95f)
+                                                        )
+                                                    }
                                                 }
-                                            }
+                                            )
                                         }
                                         .clickable { selectedId = el.id }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     when (el.kind) {
                                         OverlayKind.SIGNATURE -> {
                                             val sBmp = el.bitmap
                                             if (sBmp != null && !sBmp.isRecycled) {
-                                                val wDp = with(density) { (pageW * 0.28f * el.scale).toDp() }
+                                                val ratio = sBmp.height.toFloat() / sBmp.width.coerceAtLeast(1)
+                                                val wPx = pageW * 0.28f * el.scale
+                                                val hPx = wPx * ratio
+                                                val wDp = with(density) { wPx.toDp() }
+                                                val hDp = with(density) { hPx.toDp() }
                                                 Image(
                                                     bitmap = sBmp.asImageBitmap(),
                                                     contentDescription = "Signature",
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier = Modifier.width(wDp)
+                                                    contentScale = ContentScale.FillBounds,
+                                                    modifier = Modifier.size(wDp, hDp)
                                                 )
                                             }
                                         }
@@ -350,6 +404,32 @@ fun FillAndSignDialog(
                                             fontSize = (15f * el.scale).sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(el.colorInt)
+                                        )
+                                    }
+
+                                    // Corner resize handle on the selected overlay
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .offset(x = 8.dp, y = 8.dp)
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF4355E8))
+                                                .border(2.dp, Color.White, CircleShape)
+                                                .pointerInput(el.id) {
+                                                    detectDragGestures { change, drag ->
+                                                        change.consume()
+                                                        val idx = overlays.indexOfFirst { it.id == el.id }
+                                                        if (idx >= 0) {
+                                                            val cur = overlays[idx]
+                                                            val delta = (drag.x + drag.y) / 180f
+                                                            overlays[idx] = cur.copy(
+                                                                scale = (cur.scale + delta).coerceIn(0.35f, 3.5f)
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                         )
                                     }
                                 }
@@ -384,7 +464,7 @@ fun FillAndSignDialog(
                                     showSignaturePad = true
                                 }
                                 FillToolBtn(Icons.Default.Image, "Import", Color(0xFF0EA5E9)) {
-                                    importSigLauncher.launch(arrayOf("image/*"))
+                                    onRequestImportImage(currentPage, overlays.toList())
                                 }
                                 FillToolBtn(Icons.Default.Check, "Check", Color(0xFF059669)) {
                                     val id = "chk_${UUID.randomUUID()}"
@@ -402,34 +482,10 @@ fun FillAndSignDialog(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val selIdx = overlays.indexOfFirst { it.id == selectedId }
-                                OutlinedButton(
-                                    enabled = selIdx >= 0,
-                                    onClick = {
-                                        if (selIdx >= 0) {
-                                            val cur = overlays[selIdx]
-                                            overlays[selIdx] = cur.copy(scale = (cur.scale - 0.2f).coerceAtLeast(0.5f))
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Smaller", modifier = Modifier.size(16.dp))
-                                }
-                                OutlinedButton(
-                                    enabled = selIdx >= 0,
-                                    onClick = {
-                                        if (selIdx >= 0) {
-                                            val cur = overlays[selIdx]
-                                            overlays[selIdx] = cur.copy(scale = (cur.scale + 0.2f).coerceAtMost(2.4f))
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Larger", modifier = Modifier.size(16.dp))
-                                }
                                 OutlinedButton(
                                     enabled = selIdx >= 0,
                                     onClick = {
@@ -438,9 +494,11 @@ fun FillAndSignDialog(
                                             selectedId = null
                                         }
                                     },
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Icon(Icons.Default.Delete, contentDescription = "Remove", modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Delete", fontSize = 12.sp)
                                 }
                                 Button(
                                     onClick = {

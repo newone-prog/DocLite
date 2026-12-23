@@ -28,6 +28,10 @@ object PendingToolExportStore {
     // Fill & Sign + DOCX Convert to PDF
     var wave2SourceUri: Uri? = null
     var wave2Overlays: List<PdfOverlayElement> = emptyList()
+    var wave2ReopenFillAndSign: Boolean = false
+    var wave2EditorUri: Uri? = null
+    var wave2EditorPageCount: Int = 1
+    var wave2CurrentPage: Int = 0
     var pendingDocxDocument: WordDocumentModel? = null
 
     // Wave 3: Watermark, Extract Text, Extract Images

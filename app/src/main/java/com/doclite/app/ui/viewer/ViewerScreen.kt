@@ -152,11 +152,13 @@ fun ViewerScreen(
     var showJumpDialog by remember { mutableStateOf(false) }
     var showPdfToolsDialog by remember { mutableStateOf(false) }
     var showPdfOrganiserDialog by remember { mutableStateOf(false) }
-    var showFillAndSignDialog by remember { mutableStateOf(false) }
+    var showFillAndSignDialog by remember { mutableStateOf(PendingToolExportStore.wave2ReopenFillAndSign) }
     var docxMenuExpanded by remember { mutableStateOf(false) }
     var docxReaderTrigger by remember { mutableIntStateOf(0) }
-    var wave2EditorUri by remember { mutableStateOf<Uri?>(null) }
-    var wave2EditorPageCount by remember { mutableIntStateOf(1) }
+    var wave2EditorUri by remember { mutableStateOf<Uri?>(PendingToolExportStore.wave2EditorUri) }
+    var wave2EditorPageCount by remember { mutableIntStateOf(PendingToolExportStore.wave2EditorPageCount) }
+    var wave2InitialPage by remember { mutableIntStateOf(PendingToolExportStore.wave2CurrentPage) }
+    var wave2InitialOverlays by remember { mutableStateOf(PendingToolExportStore.wave2Overlays) }
     var isSlideshowActive by remember { mutableStateOf(false) }
     var isExportingPdf by remember { mutableStateOf(false) }
 
@@ -165,6 +167,44 @@ fun ViewerScreen(
     var pdfToolProgressText by remember { mutableStateOf<String?>(null) }
     var extractedTextPreview by remember { mutableStateOf<String?>(null) }
     val clipboardManager = LocalClipboardManager.current
+
+    val wave2ImportSigLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { imgUri ->
+        if (imgUri != null) {
+            coroutineScope.launch {
+                val bmp = withContext(Dispatchers.IO) {
+                    Wave2PdfEngine.decodeSignatureBitmap(context, imgUri)
+                }
+                if (bmp != null) {
+                    val sig = com.doclite.app.tools.pdf.PdfOverlayElement(
+                        id = "sig_${UUID.randomUUID()}",
+                        pageIndex = PendingToolExportStore.wave2CurrentPage,
+                        kind = com.doclite.app.tools.pdf.OverlayKind.SIGNATURE,
+                        normX = 0.5f,
+                        normY = 0.72f,
+                        scale = 1f,
+                        bitmap = bmp
+                    )
+                    val updated = PendingToolExportStore.wave2Overlays + sig
+                    PendingToolExportStore.wave2Overlays = updated
+                    wave2InitialOverlays = updated
+                    wave2InitialPage = PendingToolExportStore.wave2CurrentPage
+                } else {
+                    Toast.makeText(context, "Could not decode signature image", Toast.LENGTH_SHORT).show()
+                }
+                wave2EditorUri = PendingToolExportStore.wave2EditorUri ?: uri
+                wave2EditorPageCount = PendingToolExportStore.wave2EditorPageCount
+                PendingToolExportStore.wave2ReopenFillAndSign = false
+                showFillAndSignDialog = true
+            }
+        } else {
+            wave2EditorUri = PendingToolExportStore.wave2EditorUri ?: uri
+            wave2EditorPageCount = PendingToolExportStore.wave2EditorPageCount
+            PendingToolExportStore.wave2ReopenFillAndSign = false
+            showFillAndSignDialog = true
+        }
+    }
 
     val wave2ExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
@@ -1010,6 +1050,9 @@ fun ViewerScreen(
                 if (pdfLoaded != null) {
                     wave2EditorUri = uri
                     wave2EditorPageCount = pdfLoaded.parser.pageCount
+                    wave2InitialPage = 0
+                    wave2InitialOverlays = emptyList()
+                    PendingToolExportStore.wave2Overlays = emptyList()
                     showFillAndSignDialog = true
                 } else if (wordLoaded != null) {
                     activePdfToolJob?.cancel()
@@ -1020,6 +1063,9 @@ fun ViewerScreen(
                             val cnt = PdfToolsEngine.getPageCount(context, tmpUri)
                             wave2EditorUri = tmpUri
                             wave2EditorPageCount = cnt.coerceAtLeast(1)
+                            wave2InitialPage = 0
+                            wave2InitialOverlays = emptyList()
+                            PendingToolExportStore.wave2Overlays = emptyList()
                             showFillAndSignDialog = true
                         } catch (_: CancellationException) {
                         } catch (t: Throwable) {
@@ -1141,13 +1187,29 @@ fun ViewerScreen(
             pdfUri = activeWave2Uri,
             title = metadata?.name ?: "Document",
             pageCount = wave2EditorPageCount,
+            initialPage = wave2InitialPage,
+            initialOverlays = wave2InitialOverlays,
+            onRequestImportImage = { curPage, curOverlays ->
+                PendingToolExportStore.wave2EditorUri = activeWave2Uri
+                PendingToolExportStore.wave2EditorPageCount = wave2EditorPageCount
+                PendingToolExportStore.wave2CurrentPage = curPage
+                PendingToolExportStore.wave2Overlays = curOverlays
+                PendingToolExportStore.wave2ReopenFillAndSign = true
+                showFillAndSignDialog = false
+                wave2ImportSigLauncher.launch(arrayOf("image/*"))
+            },
             onExport = { overlays, suggestedName ->
                 PendingToolExportStore.wave2SourceUri = activeWave2Uri
                 PendingToolExportStore.wave2Overlays = overlays
+                PendingToolExportStore.wave2ReopenFillAndSign = false
                 showFillAndSignDialog = false
                 wave2ExportLauncher.launch(suggestedName)
             },
-            onDismiss = { showFillAndSignDialog = false }
+            onDismiss = {
+                PendingToolExportStore.wave2ReopenFillAndSign = false
+                PendingToolExportStore.wave2Overlays = emptyList()
+                showFillAndSignDialog = false
+            }
         )
     }
 
