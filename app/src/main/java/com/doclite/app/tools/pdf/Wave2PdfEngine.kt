@@ -106,19 +106,26 @@ object Wave2PdfEngine {
         val tempOut = File.createTempFile("doclite_w2_", ".pdf", context.cacheDir)
 
         try {
-            pfd = try {
-                context.contentResolver.openFileDescriptor(sourceUri, "r")
+            var directPfd: ParcelFileDescriptor? = null
+            try {
+                directPfd = context.contentResolver.openFileDescriptor(sourceUri, "r")
+                if (directPfd != null) {
+                    renderer = PdfRenderer(directPfd)
+                    pfd = directPfd
+                }
             } catch (_: Throwable) {
-                null
+                try { directPfd?.close() } catch (_: Throwable) {}
+                renderer = null
+                pfd = null
             }
-            if (pfd == null) {
+            if (renderer == null) {
                 fallbackTemp = File.createTempFile("doclite_w2_src_", ".pdf", context.cacheDir)
                 context.contentResolver.openInputStream(sourceUri)?.use { inp ->
                     FileOutputStream(fallbackTemp).use { out -> inp.copyTo(out) }
                 } ?: error("Cannot open source PDF")
                 pfd = ParcelFileDescriptor.open(fallbackTemp, ParcelFileDescriptor.MODE_READ_ONLY)
+                renderer = PdfRenderer(pfd)
             }
-            renderer = PdfRenderer(pfd)
             val total = renderer.pageCount
             require(total > 0) { "Empty PDF" }
 

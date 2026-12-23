@@ -19,6 +19,8 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -58,6 +60,8 @@ data class CompressionResult(
  */
 object PdfToolsEngine {
 
+    private val thumbnailMutex = Mutex()
+
     private class RendererHandle(
         val pfd: ParcelFileDescriptor,
         val renderer: PdfRenderer,
@@ -71,22 +75,26 @@ object PdfToolsEngine {
     }
 
     private fun openRenderer(context: Context, uri: Uri): RendererHandle {
+        var directPfd: ParcelFileDescriptor? = null
         try {
-            val pfd = context.contentResolver.openFileDescriptor(uri, "r")
-            if (pfd != null) {
-                return RendererHandle(pfd, PdfRenderer(pfd), null)
+            directPfd = context.contentResolver.openFileDescriptor(uri, "r")
+            if (directPfd != null) {
+                return RendererHandle(directPfd, PdfRenderer(directPfd), null)
             }
         } catch (_: Throwable) {
+            try { directPfd?.close() } catch (_: Throwable) {}
         }
 
         val temp = File.createTempFile("doclite_tool_", ".pdf", context.cacheDir)
+        var tempPfd: ParcelFileDescriptor? = null
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(temp).use { output -> input.copyTo(output) }
             } ?: error("Cannot open PDF stream")
-            val pfd = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY)
-            return RendererHandle(pfd, PdfRenderer(pfd), temp)
+            tempPfd = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY)
+            return RendererHandle(tempPfd, PdfRenderer(tempPfd), temp)
         } catch (t: Throwable) {
+            try { tempPfd?.close() } catch (_: Throwable) {}
             temp.delete()
             throw t
         }
@@ -103,32 +111,40 @@ object PdfToolsEngine {
         rotationDegrees: Int = 0,
         maxWidthPx: Int = 260
     ): Bitmap? = withContext(Dispatchers.IO) {
-        coroutineContext.ensureActive()
-        openRenderer(context, uri).use { handle ->
-            if (pageIndex !in 0 until handle.renderer.pageCount) return@withContext null
-            var page: PdfRenderer.Page? = null
-            var rawBitmap: Bitmap? = null
+        thumbnailMutex.withLock {
+            coroutineContext.ensureActive()
             try {
-                page = handle.renderer.openPage(pageIndex)
-                val aspect = page.height.toFloat() / max(1, page.width)
-                val targetW = maxWidthPx.coerceIn(80, 400)
-                val targetH = (targetW * aspect).roundToInt().coerceAtLeast(1)
-                rawBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-                rawBitmap.eraseColor(Color.WHITE)
-                page.render(rawBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                openRenderer(context, uri).use { handle ->
+                    if (pageIndex !in 0 until handle.renderer.pageCount) return@withLock null
+                    var page: PdfRenderer.Page? = null
+                    var rawBitmap: Bitmap? = null
+                    try {
+                        page = handle.renderer.openPage(pageIndex)
+                        val aspect = page.height.toFloat() / max(1, page.width)
+                        val targetW = maxWidthPx.coerceIn(80, 400)
+                        val targetH = (targetW * aspect).roundToInt().coerceAtLeast(1)
+                        rawBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                        rawBitmap.eraseColor(Color.WHITE)
+                        page.render(rawBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                val normRot = ((rotationDegrees % 360) + 360) % 360
-                if (normRot == 0) {
-                    val out = rawBitmap
-                    rawBitmap = null
-                    out
-                } else {
-                    val matrix = Matrix().apply { postRotate(normRot.toFloat()) }
-                    Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+                        val normRot = ((rotationDegrees % 360) + 360) % 360
+                        if (normRot == 0) {
+                            val out = rawBitmap
+                            rawBitmap = null
+                            out
+                        } else {
+                            val matrix = Matrix().apply { postRotate(normRot.toFloat()) }
+                            Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+                        }
+                    } finally {
+                        try { page?.close() } catch (_: Throwable) {}
+                        rawBitmap?.recycle()
+                    }
                 }
-            } finally {
-                try { page?.close() } catch (_: Throwable) {}
-                rawBitmap?.recycle()
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
             }
         }
     }

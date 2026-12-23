@@ -322,10 +322,11 @@ fun SmartPdfOrganiserDialog(
                                 selectedIds = if (isSelected) selectedIds - spec.id else selectedIds + spec.id
                             },
                             onDragMove = { direction ->
-                                val target = index + direction
-                                if (target in pages.indices) {
+                                val currentIdx = pages.indexOfFirst { it.id == spec.id }
+                                val target = currentIdx + direction
+                                if (currentIdx in pages.indices && target in pages.indices) {
                                     val mutable = pages.toMutableList()
-                                    val moved = mutable.removeAt(index)
+                                    val moved = mutable.removeAt(currentIdx)
                                     mutable.add(target, moved)
                                     mutatePages(mutable)
                                 }
@@ -514,20 +515,30 @@ private fun OrganiserPageTile(
 ) {
     val context = LocalContext.current
     var thumb by remember(spec.id, spec.rotationDegrees) { mutableStateOf<Bitmap?>(null) }
+    var loadFailed by remember(spec.id, spec.rotationDegrees) { mutableStateOf(false) }
 
     LaunchedEffect(spec.id, spec.rotationDegrees) {
-        thumb = PdfToolsEngine.renderThumbnail(
-            context = context,
-            uri = spec.sourceUri,
-            pageIndex = spec.pageIndex,
-            rotationDegrees = spec.rotationDegrees,
-            maxWidthPx = 220
-        )
+        loadFailed = false
+        val rendered = try {
+            PdfToolsEngine.renderThumbnail(
+                context = context,
+                uri = spec.sourceUri,
+                pageIndex = spec.pageIndex,
+                rotationDegrees = spec.rotationDegrees,
+                maxWidthPx = 220
+            )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
+        thumb = rendered
+        if (rendered == null) loadFailed = true
     }
 
     DisposableEffect(spec.id, spec.rotationDegrees) {
         onDispose {
-            thumb?.recycle()
+            // Do not recycle while Compose may still draw this frame; let GC collect safely.
             thumb = null
         }
     }
@@ -577,6 +588,13 @@ private fun OrganiserPageTile(
                         contentDescription = "Page ${index + 1}",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
+                    )
+                } else if (loadFailed) {
+                    Text(
+                        text = "Page ${index + 1}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF64748B)
                     )
                 } else {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)

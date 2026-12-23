@@ -152,17 +152,23 @@ fun FillAndSignDialog(
     }
 
     LaunchedEffect(pdfUri, currentPage) {
-        pageBitmap = PdfToolsEngine.renderThumbnail(
-            context = context,
-            uri = pdfUri,
-            pageIndex = currentPage,
-            maxWidthPx = 760
-        )
+        pageBitmap = try {
+            PdfToolsEngine.renderThumbnail(
+                context = context,
+                uri = pdfUri,
+                pageIndex = currentPage,
+                maxWidthPx = 400
+            )
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     DisposableEffect(currentPage) {
         onDispose {
-            pageBitmap?.recycle()
+            // Do not recycle while Compose may still draw this frame; let GC collect safely.
             pageBitmap = null
         }
     }
