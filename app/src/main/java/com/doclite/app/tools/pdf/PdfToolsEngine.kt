@@ -111,40 +111,43 @@ object PdfToolsEngine {
         rotationDegrees: Int = 0,
         maxWidthPx: Int = 260
     ): Bitmap? = withContext(Dispatchers.IO) {
-        thumbnailMutex.withLock {
-            coroutineContext.ensureActive()
-            try {
-                openRenderer(context, uri).use { handle ->
-                    if (pageIndex !in 0 until handle.renderer.pageCount) return@withLock null
-                    var page: PdfRenderer.Page? = null
-                    var rawBitmap: Bitmap? = null
-                    try {
-                        page = handle.renderer.openPage(pageIndex)
-                        val aspect = page.height.toFloat() / max(1, page.width)
-                        val targetW = maxWidthPx.coerceIn(80, 400)
-                        val targetH = (targetW * aspect).roundToInt().coerceAtLeast(1)
-                        rawBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-                        rawBitmap.eraseColor(Color.WHITE)
-                        page.render(rawBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+            thumbnailMutex.withLock {
+                coroutineContext.ensureActive()
+                try {
+                    openRenderer(context, uri).use { handle ->
+                        if (pageIndex !in 0 until handle.renderer.pageCount) return@withLock null
+                        var page: PdfRenderer.Page? = null
+                        var rawBitmap: Bitmap? = null
+                        try {
+                            page = handle.renderer.openPage(pageIndex)
+                            val aspect = page.height.toFloat() / max(1, page.width)
+                            val targetW = maxWidthPx.coerceIn(80, 400)
+                            val targetH = (targetW * aspect).roundToInt().coerceAtLeast(1)
+                            rawBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                            rawBitmap.eraseColor(Color.WHITE)
+                            page.render(rawBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                        val normRot = ((rotationDegrees % 360) + 360) % 360
-                        if (normRot == 0) {
-                            val out = rawBitmap
-                            rawBitmap = null
-                            out
-                        } else {
-                            val matrix = Matrix().apply { postRotate(normRot.toFloat()) }
-                            Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+                            val normRot = ((rotationDegrees % 360) + 360) % 360
+                            if (normRot == 0) {
+                                val out = rawBitmap
+                                rawBitmap = null
+                                out
+                            } else {
+                                val matrix = Matrix().apply { postRotate(normRot.toFloat()) }
+                                Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+                            }
+                        } finally {
+                            try { page?.close() } catch (_: Throwable) {}
+                            rawBitmap?.recycle()
                         }
-                    } finally {
-                        try { page?.close() } catch (_: Throwable) {}
-                        rawBitmap?.recycle()
                     }
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    android.util.Log.e("DocLitePdfTools", "renderThumbnail failed for $uri page $pageIndex", t)
+                    null
                 }
-            } catch (ce: kotlinx.coroutines.CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                null
             }
         }
     }

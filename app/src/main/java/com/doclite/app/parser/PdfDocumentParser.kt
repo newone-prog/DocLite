@@ -160,6 +160,43 @@ class PdfDocumentParser(
         }
     }
 
+    @Synchronized
+    fun renderThumbnail(
+        pageIndex: Int,
+        rotationDegrees: Int = 0,
+        maxWidthPx: Int = 260
+    ): Bitmap? {
+        val r = renderer ?: return null
+        if (pageIndex < 0 || pageIndex >= r.pageCount) return null
+
+        var page: PdfRenderer.Page? = null
+        var rawBitmap: Bitmap? = null
+        return try {
+            page = r.openPage(pageIndex)
+            val aspect = page.height.toFloat() / page.width.coerceAtLeast(1)
+            val targetW = maxWidthPx.coerceIn(80, 480)
+            val targetH = (targetW * aspect).toInt().coerceAtLeast(1)
+            rawBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            rawBitmap.eraseColor(Color.WHITE)
+            page.render(rawBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+            val normRot = ((rotationDegrees % 360) + 360) % 360
+            if (normRot == 0) {
+                val out = rawBitmap
+                rawBitmap = null
+                out
+            } else {
+                val matrix = android.graphics.Matrix().apply { postRotate(normRot.toFloat()) }
+                Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try { page?.close() } catch (_: Throwable) {}
+            rawBitmap?.recycle()
+        }
+    }
+
     override fun close() {
         try {
             pageBitmapCache.evictAll()

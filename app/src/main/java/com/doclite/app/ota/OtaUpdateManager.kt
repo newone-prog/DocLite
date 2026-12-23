@@ -58,8 +58,8 @@ object OtaUpdateManager {
         val lastCode = prefs.getInt(KEY_LAST_VERSION_CODE, -1)
         val lastVer = prefs.getString(KEY_INSTALLED_WHATS_NEW_VER, null)?.removePrefix("v")
         val shownVer = prefs.getString(KEY_SHOWN_WHATS_NEW_VER, null)?.removePrefix("v")
-        val currentCode = BuildConfig.VERSION_CODE
-        val currentVer = BuildConfig.VERSION_NAME.removePrefix("v")
+        val currentCode = AppVersionHelper.getVersionCode(context)
+        val currentVer = AppVersionHelper.getVersionName(context)
 
         val shouldShowUpdateWhatsNew = shownVer != currentVer
 
@@ -112,7 +112,7 @@ object OtaUpdateManager {
 
     fun showCurrentWhatsNew(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_OTA, Context.MODE_PRIVATE)
-        val currentVer = BuildConfig.VERSION_NAME
+        val currentVer = AppVersionHelper.getVersionName(context)
         val savedVer = prefs.getString(KEY_INSTALLED_WHATS_NEW_VER, null)
         val savedNotes = prefs.getString(KEY_INSTALLED_WHATS_NEW_NOTES, null)
         val savedDate = prefs.getString(KEY_INSTALLED_WHATS_NEW_DATE, "") ?: ""
@@ -208,9 +208,14 @@ object OtaUpdateManager {
 
     suspend fun checkForUpdates(context: Context, showNotification: Boolean = true): OtaReleaseInfo? {
         val current = _state.value
-        if (current is OtaDownloadState.Downloading || current is OtaDownloadState.ReadyToInstall) {
-            return (current as? OtaDownloadState.Downloading)?.release
-                ?: (current as? OtaDownloadState.ReadyToInstall)?.release
+        if (current is OtaDownloadState.Downloading) {
+            return current.release
+        }
+        val currentVer = AppVersionHelper.getVersionName(context)
+        if (current is OtaDownloadState.ReadyToInstall &&
+            GitHubOtaClient.isNewerVersion(current.release.versionName, currentVer)
+        ) {
+            return current.release
         }
 
         if (!isOnline(context)) {
@@ -221,7 +226,7 @@ object OtaUpdateManager {
             GitHubOtaClient.fetchLatestRelease(
                 owner = BuildConfig.GITHUB_OWNER,
                 repo = BuildConfig.GITHUB_REPO,
-                currentVersionName = BuildConfig.VERSION_NAME
+                currentVersionName = currentVer
             )
         }
 
@@ -232,6 +237,8 @@ object OtaUpdateManager {
                 lastNotifiedTag = release.tagName
                 OtaNotificationHelper.showUpdateAvailableNotification(context, release)
             }
+        } else {
+            _state.value = OtaDownloadState.Idle
         }
         return release
     }

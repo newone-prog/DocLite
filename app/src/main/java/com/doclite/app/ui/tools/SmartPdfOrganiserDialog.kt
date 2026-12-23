@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.doclite.app.parser.PdfDocumentParser
 import com.doclite.app.tools.pdf.PdfPageSpec
 import com.doclite.app.tools.pdf.PdfToolsEngine
 import com.doclite.app.ui.components.ExpressiveBlueprintGrid
@@ -99,6 +100,7 @@ fun SmartPdfOrganiserDialog(
     initialUri: Uri,
     initialTitle: String,
     pageCount: Int,
+    parser: PdfDocumentParser? = null,
     onExportSpecs: (specs: List<PdfPageSpec>, suggestedName: String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -318,6 +320,8 @@ fun SmartPdfOrganiserDialog(
                             spec = spec,
                             isSelected = isSelected,
                             isDark = isDark,
+                            initialUri = initialUri,
+                            parser = parser,
                             onToggleSelect = {
                                 selectedIds = if (isSelected) selectedIds - spec.id else selectedIds + spec.id
                             },
@@ -510,6 +514,8 @@ private fun OrganiserPageTile(
     spec: PdfPageSpec,
     isSelected: Boolean,
     isDark: Boolean,
+    initialUri: Uri,
+    parser: PdfDocumentParser?,
     onToggleSelect: () -> Unit,
     onDragMove: (Int) -> Unit
 ) {
@@ -520,13 +526,19 @@ private fun OrganiserPageTile(
     LaunchedEffect(spec.id, spec.rotationDegrees) {
         loadFailed = false
         val rendered = try {
-            PdfToolsEngine.renderThumbnail(
-                context = context,
-                uri = spec.sourceUri,
-                pageIndex = spec.pageIndex,
-                rotationDegrees = spec.rotationDegrees,
-                maxWidthPx = 220
-            )
+            if (spec.sourceUri == initialUri && parser != null) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    parser.renderThumbnail(spec.pageIndex, spec.rotationDegrees, 220)
+                }
+            } else {
+                PdfToolsEngine.renderThumbnail(
+                    context = context,
+                    uri = spec.sourceUri,
+                    pageIndex = spec.pageIndex,
+                    rotationDegrees = spec.rotationDegrees,
+                    maxWidthPx = 220
+                )
+            }
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {

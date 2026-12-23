@@ -364,7 +364,7 @@ fun HomeScreen(
                                         badgeShape = RoundedCornerShape(12.dp),
                                         useScallop = true,
                                         title = "What's New",
-                                        subtitle = "v${BuildConfig.VERSION_NAME} highlights"
+                                        subtitle = "v${com.doclite.app.ota.AppVersionHelper.getVersionName(homeContext)} highlights"
                                     )
                                 },
                                 onClick = {
@@ -1191,8 +1191,9 @@ private fun AboutDocLiteDialog(onDismiss: () -> Unit) {
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val aboutVer = com.doclite.app.ota.AppVersionHelper.getVersionName(androidx.compose.ui.platform.LocalContext.current)
                 Text(
-                    text = "DocLite v${BuildConfig.VERSION_NAME}",
+                    text = "DocLite v$aboutVer",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
@@ -1271,8 +1272,9 @@ private fun ExperimentLabsDialog(onDismiss: () -> Unit) {
                                 shape = CircleShape,
                                 color = heroInk.copy(alpha = 0.14f)
                             ) {
+                                val labsCtx = androidx.compose.ui.platform.LocalContext.current
                                 Text(
-                                    text = "$activeCount/3 ACTIVE • v${com.doclite.app.BuildConfig.VERSION_NAME}",
+                                    text = "$activeCount/3 ACTIVE • v${com.doclite.app.ota.AppVersionHelper.getVersionName(labsCtx)}",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = heroInk,

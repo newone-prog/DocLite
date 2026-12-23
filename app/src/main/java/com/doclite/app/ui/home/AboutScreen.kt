@@ -216,8 +216,9 @@ fun AboutDocLiteScreen(
                         color = accentBlue.copy(alpha = 0.15f),
                         border = BorderStroke(1.dp, accentBlue.copy(alpha = 0.28f))
                     ) {
+                        val aboutCtx = androidx.compose.ui.platform.LocalContext.current
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
+                            text = "v${com.doclite.app.ota.AppVersionHelper.getVersionName(aboutCtx)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentBlue,

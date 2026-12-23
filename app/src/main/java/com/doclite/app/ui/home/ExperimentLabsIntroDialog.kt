@@ -244,8 +244,9 @@ fun ExperimentLabsIntroDialog(
                                     tint = heroTitleColor,
                                     modifier = Modifier.size(13.dp)
                                 )
+                                val introCtx = androidx.compose.ui.platform.LocalContext.current
                                 Text(
-                                    text = "v${com.doclite.app.BuildConfig.VERSION_NAME} • LABS",
+                                    text = "v${com.doclite.app.ota.AppVersionHelper.getVersionName(introCtx)} • LABS",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = heroTitleColor

@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.doclite.app.parser.PdfDocumentParser
 import com.doclite.app.tools.pdf.OverlayKind
 import com.doclite.app.tools.pdf.PdfOverlayElement
 import com.doclite.app.tools.pdf.PdfToolsEngine
@@ -121,6 +122,7 @@ fun FillAndSignDialog(
     pdfUri: Uri,
     title: String,
     pageCount: Int,
+    parser: PdfDocumentParser? = null,
     initialPage: Int = 0,
     initialOverlays: List<PdfOverlayElement> = emptyList(),
     onRequestImportImage: (currentPage: Int, currentOverlays: List<PdfOverlayElement>) -> Unit = { _, _ -> },
@@ -133,6 +135,8 @@ fun FillAndSignDialog(
 
     var currentPage by remember { mutableIntStateOf(initialPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))) }
     var pageBitmap by remember(currentPage) { mutableStateOf<Bitmap?>(null) }
+    var loadFailed by remember(currentPage) { mutableStateOf(false) }
+    var retryTrigger by remember { mutableIntStateOf(0) }
     val overlays = remember { mutableStateListOf<PdfOverlayElement>().apply { addAll(initialOverlays) } }
     var selectedId by remember { mutableStateOf<String?>(initialOverlays.lastOrNull()?.id) }
 
@@ -140,19 +144,28 @@ fun FillAndSignDialog(
     var promptText by remember { mutableStateOf("") }
     var showSignaturePad by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pdfUri, currentPage) {
-        pageBitmap = try {
-            PdfToolsEngine.renderThumbnail(
-                context = context,
-                uri = pdfUri,
-                pageIndex = currentPage,
-                maxWidthPx = 400
-            )
+    LaunchedEffect(pdfUri, currentPage, retryTrigger) {
+        loadFailed = false
+        val rendered = try {
+            if (parser != null) {
+                withContext(Dispatchers.IO) {
+                    parser.renderThumbnail(currentPage, 0, 400)
+                }
+            } else {
+                PdfToolsEngine.renderThumbnail(
+                    context = context,
+                    uri = pdfUri,
+                    pageIndex = currentPage,
+                    maxWidthPx = 400
+                )
+            }
         } catch (ce: kotlinx.coroutines.CancellationException) {
             throw ce
         } catch (_: Throwable) {
             null
         }
+        pageBitmap = rendered
+        if (rendered == null) loadFailed = true
     }
 
     DisposableEffect(currentPage) {
@@ -330,6 +343,22 @@ fun FillAndSignDialog(
                                     contentScale = ContentScale.FillBounds,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                            } else if (loadFailed) {
+                                Column(
+                                    modifier = Modifier.align(Alignment.Center),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Could not load page ${currentPage + 1}",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF475569)
+                                    )
+                                    OutlinedButton(onClick = { retryTrigger++ }) {
+                                        Text("Retry")
+                                    }
+                                }
                             } else {
                                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                             }

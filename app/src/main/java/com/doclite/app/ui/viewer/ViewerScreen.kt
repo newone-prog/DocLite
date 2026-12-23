@@ -1173,6 +1173,7 @@ fun ViewerScreen(
             initialUri = uri,
             initialTitle = metadata?.name ?: "Document.pdf",
             pageCount = pdfLoaded.parser.pageCount,
+            parser = pdfLoaded.parser,
             onExportSpecs = { specs, suggestedName ->
                 PendingToolExportStore.organiserSpecs = specs
                 organiserExportLauncher.launch(suggestedName)
@@ -1187,6 +1188,7 @@ fun ViewerScreen(
             pdfUri = activeWave2Uri,
             title = metadata?.name ?: "Document",
             pageCount = wave2EditorPageCount,
+            parser = if (activeWave2Uri == uri) pdfLoaded?.parser else null,
             initialPage = wave2InitialPage,
             initialOverlays = wave2InitialOverlays,
             onRequestImportImage = { curPage, curOverlays ->
