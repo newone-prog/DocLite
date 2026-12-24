@@ -1,0 +1,39 @@
+# DocLite by White Margin
+
+> Lightweight offline document reader and PDF toolkit for Android under 2 MB, with zero ads, zero subscriptions, and zero tracking.
+
+## Overview
+- **Developer**: Devansh Mehrotra ([White Margin](https://white-margin.vercel.app/))
+- **Latest Version**: 1.2.2
+- **Platform**: Android 7.0+ (API 24+, targeting Android 14 / API 34)
+- **APK Size**: Under 2 MB
+- **License / Price**: Free, ad-free, open-source
+
+## Supported Document Formats
+- **PDF** (`.pdf`): Native `PdfRenderer` viewing, text selection, search, and offline PDF Toolkit.
+- **Word** (`.docx`, `.doc`): Streaming local parser, Reader Mode, and Convert to PDF.
+- **Excel** (`.xlsx`, `.xls`): Spreadsheet viewer with Excel Quick Intelligence (sum, average, median, min/max, % change, std dev, numerical count, duplicates, freeze panes, sort, filter, formula inspection, CSV export).
+- **PowerPoint** (`.pptx`, `.ppt`): Slide deck viewer with clean navigation.
+- **Plain Text** (`.txt`): Formatted text reader with Reader Mode.
+
+## Offline PDF Toolkit
+- Image to PDF, PDF to Image (JPG/PNG), Document to PDF, Extract Text, Extract Images
+- Merge PDFs, Split PDF, Extract Pages, Compress PDF (50 KB to 1 MB & custom size)
+- Smart PDF Organiser (drag-and-drop reorder, rotate, duplicate, insert, extract, undo/redo)
+- Fill & Sign (handwritten signature, image import with pinch-to-zoom, text, dates, checkmarks/crosses)
+
+## Experimental Labs
+- Dual-Doc Side-by-Side Viewer (view two documents simultaneously)
+- On-device local processing with zero background services
+
+## Editions
+- **GitHub Edition**: Direct APK from GitHub Releases with optional in-app GitHub OTA updater (`INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `REQUEST_INSTALL_PACKAGES`).
+- **Marketplace Edition**: Distributed on PhonePe Appstore and Uptodown with zero internet permissions.
+
+## Official Links
+- Website: https://newone-prog.github.io/DocLite/
+- Privacy Policy: https://newone-prog.github.io/DocLite/privacy/
+- GitHub Releases: https://github.com/newone-prog/DocLite/releases
+- PhonePe Appstore: https://www.phonepeappstore.com/apps/productivity/doclite/com.doclite.app?page=details&id=com.doclite.app
+- Uptodown: https://doclite.en.uptodown.com/android
+- Support & Issues: https://github.com/newone-prog/DocLite/issues
