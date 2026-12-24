@@ -70,11 +70,11 @@ body {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='1' cy='1' r='1' fill='rgba(11,13,18,0.06)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='1.5' cy='1.5' r='1.2' fill='rgba(29,78,216,0.16)'/%3E%3C/svg%3E");
 }
 
 [data-theme="dark"] .bg-ambient {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='1' cy='1' r='1' fill='rgba(243,244,246,0.07)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='1.5' cy='1.5' r='1.2' fill='rgba(96,165,250,0.20)'/%3E%3C/svg%3E");
 }
 
 #bg-canvas {
@@ -84,7 +84,7 @@ body {
   height: 100%;
   display: block;
   opacity: 0;
-  transition: opacity 700ms ease;
+  transition: opacity 500ms ease;
 }
 
 #bg-canvas.ready {
@@ -393,11 +393,11 @@ h1 {
 }
 
 .section-subtle {
-  background: rgba(247, 248, 250, 0.72);
+  background: rgba(247, 248, 250, 0.45);
 }
 
 [data-theme="dark"] .section-subtle {
-  background: rgba(16, 18, 26, 0.72);
+  background: rgba(16, 18, 26, 0.45);
 }
 
 .section-head {
