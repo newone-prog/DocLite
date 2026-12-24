@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocLite by White Margin — Lightweight Offline Document Reader for Android</title>
+  <meta name="description" content="DocLite is a lightweight offline document reader for Android under 2 MB. Open PDFs, Word, Excel, PowerPoint and text files with offline PDF tools and zero ads." />
+  <link rel="canonical" href="https://newone-prog.github.io/DocLite/" />
+  <link rel="icon" type="image/webp" href="./assets/doclite-icon.webp" />
+  <link rel="apple-touch-icon" href="./assets/doclite-og.png" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DocLite by White Margin" />
+  <meta property="og:title" content="DocLite — Your documents. Without distractions." />
+  <meta property="og:description" content="A lightweight offline document reader for Android. Open PDFs, Word documents, Excel spreadsheets and PowerPoint presentations without ads or subscriptions." />
+  <meta property="og:url" content="https://newone-prog.github.io/DocLite/" />
+  <meta property="og:image" content="https://newone-prog.github.io/DocLite/assets/doclite-og.png" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="DocLite — Lightweight Offline Document Reader for Android" />
+  <meta name="twitter:description" content="Open PDF, Word, Excel, PowerPoint and TXT files offline under 2 MB with zero ads or tracking." />
+  <meta name="twitter:image" content="https://newone-prog.github.io/DocLite/assets/doclite-og.png" />
+
+  <style>:root{--bg:#ffffff;--bg-subtle:#f7f8fa;--surface:#ffffff;--surface-elevated:#f3f4f6;--border:#e5e7eb;--text:#0b0d12;--text-muted:#4b5563;--accent:#1d4ed8;--accent-soft:rgba(29,78,216,0.08);--accent-ink:#ffffff;--badge-pdf:#dc2626;--badge-word:#2563eb;--badge-excel:#059669;--badge-ppt:#d97706;--badge-indigo:#4f46e5;--radius-card:22px;--radius-pill:999px;--shadow-sm:0 1px 2px rgba(11,13,18,0.05);--shadow-md:0 10px 30px rgba(11,13,18,0.07);--max-w:1120px;}[data-theme="dark"]{--bg:#08090d;--bg-subtle:#10121a;--surface:#121520;--surface-elevated:#191d2b;--border:#252a3b;--text:#f3f4f6;--text-muted:#b4bccb;--accent:#60a5fa;--accent-soft:rgba(96,165,250,0.14);--accent-ink:#08090d;--badge-pdf:#f87171;--badge-word:#60a5fa;--badge-excel:#34d399;--badge-ppt:#fbbf24;--badge-indigo:#a5b4fc;--shadow-sm:0 1px 2px rgba(0,0,0,0.3);--shadow-md:0 12px 32px rgba(0,0,0,0.45);}*,*::before,*::after{box-sizing:border-box;}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:16px;}img{max-width:100%;height:auto;display:block;}a{color:inherit;}.skip-link{position:absolute;left:-9999px;top:0;background:var(--text);color:var(--bg);padding:0.75rem 1.25rem;z-index:100;border-radius:0 0 12px 0;font-weight:600;}.skip-link:focus{left:0;}.container{width:100%;max-width:var(--max-w);margin:0 auto;padding:0 1.25rem;}.site-header{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border);}.nav-row{display:flex;align-items:center;justify-content:space-between;min-height:68px;gap:1rem;}.brand{display:inline-flex;align-items:center;gap:0.75rem;text-decoration:none;font-weight:700;letter-spacing:-0.02em;}.brand-icon{width:38px;height:38px;border-radius:10px;box-shadow:var(--shadow-sm);}.brand-text{display:flex;flex-direction:column;line-height:1.15;}.brand-name{font-size:1.05rem;}.brand-by{font-size:0.72rem;font-weight:500;color:var(--text-muted);}.nav-links{display:none;align-items:center;gap:1.25rem;}.nav-links a{text-decoration:none;font-size:0.9rem;font-weight:500;color:var(--text-muted);white-space:nowrap;transition:color 180ms ease;}.nav-links a:hover,.nav-links a:focus-visible{color:var(--text);}.nav-actions{display:flex;align-items:center;gap:0.5rem;}.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-pill);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;transition:transform 180ms cubic-bezier(0.2,0.8,0.2,1),background-color 180ms ease;}.icon-btn:hover{background:var(--surface-elevated);transform:translateY(-1px);}.menu-btn{display:inline-flex;}.mobile-menu{display:none;flex-direction:column;gap:0.25rem;padding:0.75rem 1.25rem 1.25rem;border-top:1px solid var(--border);background:var(--bg);}.mobile-menu.open{display:flex;}.mobile-menu a{text-decoration:none;padding:0.65rem 0.5rem;font-weight:500;color:var(--text);border-radius:10px;}.mobile-menu a:hover{background:var(--surface-elevated);}.hero{padding:3.25rem 0 4rem;}.hero-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:2.5rem;align-items:center;}.hero-grid > *{min-width:0;}.eyebrow{display:inline-flex;align-items:center;gap:0.5rem;padding:0.35rem 0.85rem;border-radius:var(--radius-pill);border:1px solid var(--border);background:var(--bg-subtle);font-size:0.78rem;font-weight:600;letter-spacing:0.02em;color:var(--text-muted);margin-bottom:1.25rem;}.eyebrow-dot{width:7px;height:7px;border-radius:50%;background:var(--badge-excel);}h1{margin:0 0 1rem;font-size:clamp(2.25rem,5vw,3.6rem);line-height:1.08;letter-spacing:-0.035em;font-weight:800;}.hero-sub{margin:0 0 1.75rem;font-size:clamp(1.05rem,2vw,1.2rem);color:var(--text-muted);max-width:56ch;}.cta-row{display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.75rem;}.btn{display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;padding:0.8rem 1.35rem;border-radius:var(--radius-pill);font-size:0.94rem;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform 200ms cubic-bezier(0.2,0.8,0.2,1),box-shadow 200ms ease,background-color 180ms ease;}.btn:hover{transform:translateY(-2px);}.btn-primary{background:var(--text);color:var(--bg);box-shadow:var(--shadow-sm);}.btn-secondary{background:var(--surface);color:var(--text);border-color:var(--border);}.btn-secondary:hover{background:var(--surface-elevated);}.spec-strip{display:flex;flex-wrap:wrap;gap:0.6rem 1.25rem;font-size:0.85rem;color:var(--text-muted);padding-top:0.5rem;}.spec-strip span{display:inline-flex;align-items:center;gap:0.4rem;}.hero-visual{display:flex;justify-content:center;}.phone-frame{width:100%;max-width:280px;border-radius:28px;padding:8px;background:var(--surface-elevated);border:1px solid var(--border);box-shadow:var(--shadow-md);}.phone-frame img{border-radius:21px;width:100%;height:auto;}.section{padding:4rem 0;border-top:1px solid var(--border);}.section-subtle{background:var(--bg-subtle);}.section-head{max-width:62ch;margin-bottom:2.25rem;}.section-kicker{display:block;font-size:0.78rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);margin-bottom:0.5rem;}h2{margin:0 0 0.65rem;font-size:clamp(1.6rem,3.2vw,2.25rem);letter-spacing:-0.025em;line-height:1.18;}.section-desc{margin:0;color:var(--text-muted);}.shots-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1.5rem;}.shot-card{margin:0;display:flex;flex-direction:column;gap:0.75rem;align-items:center;text-align:center;}.shot-card .phone-frame{max-width:240px;}.shot-card figcaption{font-size:0.88rem;color:var(--text-muted);max-width:28ch;}.shot-card figcaption strong{display:block;color:var(--text);margin-bottom:0.15rem;}.grid-3{display:grid;grid-template-columns:1fr;gap:1rem;}.grid-2{display:grid;grid-template-columns:1fr;gap:1rem;}.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:1.4rem;transition:transform 200ms cubic-bezier(0.2,0.8,0.2,1),border-color 180ms ease;}.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--text) 25%,var(--border));}.card h3{margin:0 0 0.4rem;font-size:1.05rem;letter-spacing:-0.01em;}.card p{margin:0;font-size:0.92rem;color:var(--text-muted);}.pill-tag{display:inline-block;font-size:0.74rem;font-weight:700;padding:0.22rem 0.65rem;border-radius:var(--radius-pill);margin-bottom:0.75rem;letter-spacing:0.03em;}.tag-pdf{background:rgba(220,38,38,0.12);color:var(--badge-pdf);}.tag-word{background:rgba(37,99,235,0.12);color:var(--badge-word);}.tag-excel{background:rgba(5,150,105,0.12);color:var(--badge-excel);}.tag-ppt{background:rgba(217,119,6,0.12);color:var(--badge-ppt);}.tag-indigo{background:rgba(79,70,229,0.12);color:var(--badge-indigo);}.edition-list{margin:0.85rem 0 0;padding-left:1.15rem;color:var(--text-muted);font-size:0.92rem;}.edition-list li + li{margin-top:0.4rem;}.faq-list{display:flex;flex-direction:column;gap:0.75rem;max-width:78ch;}.faq-item{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:0.25rem 1.25rem;}.faq-item summary{cursor:pointer;padding:0.95rem 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:1rem;}.faq-item summary::-webkit-details-marker{display:none;}.faq-item summary::after{content:"+";font-size:1.2rem;color:var(--text-muted);flex-shrink:0;}.faq-item[open] summary::after{content:"−";}.faq-item p{margin:0 0 1rem;color:var(--text-muted);font-size:0.93rem;}.dl-card{display:flex;flex-direction:column;justify-content:space-between;gap:1rem;}.dl-meta{display:flex;align-items:center;gap:0.75rem;}.dl-meta img{width:36px;height:36px;border-radius:9px;object-fit:cover;}.site-footer{border-top:1px solid var(--border);padding:2.75rem 0;font-size:0.88rem;color:var(--text-muted);}.footer-row{display:flex;flex-direction:column;gap:1.25rem;justify-content:space-between;}.footer-links{display:flex;flex-wrap:wrap;gap:1.25rem;}.footer-links a{text-decoration:none;font-weight:500;}.footer-links a:hover{color:var(--text);text-decoration:underline;}@media (min-width:820px){.nav-links{display:flex;}.menu-btn{display:none;}}@media (min-width:720px){.grid-2{grid-template-columns:repeat(2,1fr);}.grid-3{grid-template-columns:repeat(2,1fr);}.footer-row{flex-direction:row;align-items:center;}}@media (min-width:960px){.hero-grid{grid-template-columns:1.25fr 0.75fr;}.grid-3{grid-template-columns:repeat(3,1fr);}}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}*,*::before,*::after{transition:none !important;animation:none !important;}}</style>
+
+  <!-- SoftwareApplication JSON-LD (verified specs only; no fabricated ratings) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DocLite",
+    "alternateName": "DocLite Offline Document Reader",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Android 7.0+",
+    "softwareVersion": "1.2.2",
+    "url": "https://newone-prog.github.io/DocLite/",
+    "downloadUrl": "https://github.com/newone-prog/DocLite/releases",
+    "image": "https://newone-prog.github.io/DocLite/assets/doclite-og.png",
+    "description": "A lightweight offline document reader and all document reader for Android under 2 MB. View PDF, Word, Excel, PowerPoint and plain text files with offline PDF tools and zero ads.",
+    "publisher": {
+      "@type": "Organization",
+      "name": "White Margin",
+      "url": "https://white-margin.vercel.app/"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Devansh Mehrotra"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <div class="nav-row">
+        <a class="brand" href="#top">
+          <img class="brand-icon" src="./assets/doclite-icon.webp" alt="DocLite app icon showing PDF, DOCX, XLSX and PPTX files in a folder" width="38" height="38" />
+          <span class="brand-text">
+            <span class="brand-name">DocLite</span>
+            <span class="brand-by">by White Margin</span>
+          </span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="#screenshots">Screenshots</a>
+          <a href="#formats">Formats</a>
+          <a href="#toolkit">PDF Toolkit</a>
+          <a href="#labs">Labs</a>
+          <a href="#editions">Editions</a>
+          <a href="#faq">FAQ</a>
+          <a href="#download">Download</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle light or dark theme">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+          </button>
+          <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav id="mobile-menu" class="mobile-menu" aria-label="Mobile navigation">
+        <a href="#screenshots">Screenshots</a>
+        <a href="#formats">Supported Formats</a>
+        <a href="#toolkit">PDF Toolkit</a>
+        <a href="#labs">Experimental Labs</a>
+        <a href="#editions">GitHub vs Marketplace</a>
+        <a href="#faq">FAQ</a>
+        <a href="#download">Download APK</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- Hero -->
+    <section id="top" class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>v1.2.2 • Under 2 MB APK • Zero Ads</span>
+            </div>
+            <h1>Your documents.<br />Without distractions.</h1>
+            <p class="hero-sub">
+              A lightweight offline document reader for Android. Open PDFs, Word documents, Excel spreadsheets and PowerPoint presentations without ads or subscriptions.
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="https://github.com/newone-prog/DocLite/releases" rel="noopener noreferrer">
+                Download Document Reader APK
+              </a>
+              <a class="btn btn-secondary" href="https://www.phonepeappstore.com/apps/productivity/doclite/com.doclite.app?page=details&id=com.doclite.app" rel="noopener noreferrer">
+                PhonePe Appstore
+              </a>
+              <a class="btn btn-secondary" href="https://doclite.en.uptodown.com/android" rel="noopener noreferrer">
+                Uptodown
+              </a>
+            </div>
+            <div class="spec-strip" aria-label="Key specifications">
+              <span><strong>1.58–1.62 MB</strong> release APK</span>
+              <span><strong>100%</strong> local processing</span>
+              <span><strong>0</strong> ads or trackers</span>
+              <span><strong>Android 7.0+</strong></span>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="phone-frame">
+              <img src="./assets/screen-home.webp" alt="DocLite Android home screen showing Open any document card, Image to PDF tool, format filters, and recent documents" width="540" height="1200" fetchpriority="high" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Application Screenshots -->
+    <section id="screenshots" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Inside DocLite</span>
+          <h2>Real Android screenshots. Zero mockups.</h2>
+          <p class="section-desc">Captured directly from DocLite v1.2 running on Android. Built with Material 3 Expressive surfaces, translucent floating controls, and fast native rendering.</p>
+        </div>
+        <div class="shots-grid">
+          <figure class="shot-card">
+            <div class="phone-frame">
+              <img src="./assets/screen-home.webp" alt="DocLite home screen with Browse Files, Image to PDF quick card, and pinned Recent Documents" width="540" height="1200" loading="lazy" />
+            </div>
+            <figcaption>
+              <strong>Clean Home &amp; Image to PDF</strong>
+              Browse files, filter by format, or combine photos into a PDF right from the home screen.
+            </figcaption>
+          </figure>
+          <figure class="shot-card">
+            <div class="phone-frame">
+              <img src="./assets/screen-tools.webp" alt="DocLite PDF Toolkit menu displaying Smart PDF Organiser, Fill and Sign, Compress, Merge, Split, Extract, and PDF to Image" width="540" height="1200" loading="lazy" />
+            </div>
+            <figcaption>
+              <strong>Offline PDF Tools (Beta)</strong>
+              Access Smart PDF Organiser, Fill &amp; Sign, Compress, Merge, Split, Watermark, and Extract tools on-device.
+            </figcaption>
+          </figure>
+          <figure class="shot-card">
+            <div class="phone-frame">
+              <img src="./assets/screen-organiser.webp" alt="Smart PDF Organiser displaying 5 PDF page thumbnails with rotate, duplicate, delete, insert, and save controls" width="540" height="1200" loading="lazy" />
+            </div>
+            <figcaption>
+              <strong>Smart PDF Organiser</strong>
+              Reorder, rotate, duplicate, delete, or insert pages visually with undo and redo history.
+            </figcaption>
+          </figure>
+          <figure class="shot-card">
+            <div class="phone-frame">
+              <img src="./assets/screen-fillsign.webp" alt="Fill and Sign editor showing a PDF page with an imported signature image, text, date, checkmark, and export controls" width="540" height="1200" loading="lazy" />
+            </div>
+            <figcaption>
+              <strong>Fill &amp; Sign with Pinch-Zoom</strong>
+              Place text, dates, handwritten signatures, imported images, checkmarks, and crosses with 2-finger page zoom.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Document Formats -->
+    <section id="formats" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">All Document Reader</span>
+          <h2>One lightweight document viewer for your daily files.</h2>
+          <p class="section-desc">DocLite uses Android's native PDF renderer and custom streaming OpenXML parsers—keeping the mobile office viewer under 2 MB with zero external bloat.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <span class="pill-tag tag-pdf">PDF</span>
+            <h3>PDF Reader Without Ads</h3>
+            <p>Crisp page rendering via Android's native <code>PdfRenderer</code> with smooth pinch-to-zoom, page jump, printing, and built-in offline PDF tools.</p>
+          </article>
+          <article class="card">
+            <span class="pill-tag tag-word">DOCX • DOC • TXT</span>
+            <h3>Word &amp; Text Viewer</h3>
+            <p>Streaming parser for Word documents (<code>.docx</code>, <code>.doc</code>) and plain text (<code>.txt</code>) with tables, headings, embedded images, Reader Mode, and Convert to PDF.</p>
+          </article>
+          <article class="card">
+            <span class="pill-tag tag-excel">XLSX • XLS • CSV</span>
+            <h3>Excel Spreadsheet Viewer</h3>
+            <p>Multi-sheet workbook viewer with formula support, range analytics, freeze panes, sorting, numerical filtering, and CSV export.</p>
+          </article>
+          <article class="card">
+            <span class="pill-tag tag-ppt">PPTX</span>
+            <h3>PowerPoint Presentation Viewer</h3>
+            <p>View slides, speaker notes, and embedded visuals offline, plus launch full-screen landscape slideshow mode in one tap.</p>
+          </article>
+          <article class="card">
+            <span class="pill-tag tag-indigo">UNIFIED NAV</span>
+            <h3>Translucent Floating Controls</h3>
+            <p>Edge-to-edge document canvas with an auto-hiding floating back button, theme toggle, search, page jump, and dual-document split mode.</p>
+          </article>
+          <article class="card">
+            <span class="pill-tag tag-excel">RECOVERY</span>
+            <h3>Smart Format Detection</h3>
+            <p>Detects misnamed or damaged files by magic-byte signature so documents shared from messaging apps still open cleanly.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy & Performance -->
+    <section id="privacy-performance" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Privacy &amp; Performance</span>
+          <h2>Engineered to stay under 2 MB and respect your device.</h2>
+          <p class="section-desc">No background daemons, no telemetry SDKs, and no eager memory preloading. Tools run only when you ask for them.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>100% On-Device Processing</h3>
+            <p>Your PDFs, Word files, spreadsheets, and signatures never leave your phone. All rendering, compression, merging, and exports happen locally in private storage.</p>
+          </article>
+          <article class="card">
+            <h3>Zero Ads, Trackers or Accounts</h3>
+            <p>No sign-in walls, no ad networks, no analytics libraries, and no subscriptions. Read our straightforward <a href="https://newone-prog.github.io/DocLite/privacy/">Privacy Policy</a> anytime.</p>
+          </article>
+          <article class="card">
+            <h3>Low RAM &amp; Battery Footprint</h3>
+            <p>Bounded LRU page caching, cooperative coroutine cancellation, and automatic temporary cache cleanup keep RAM and battery usage minimal on older and newer Android phones.</p>
+          </article>
+          <article class="card">
+            <h3>Safe SAF Exports</h3>
+            <p>Every PDF export writes to a temporary file first and flushes cleanly via Android's Storage Access Framework—preventing 0 KB output files even under strict low-memory activity lifecycles.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PDF Toolkit & Excel Quick Intelligence -->
+    <section id="toolkit" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Offline PDF Tools (Beta)</span>
+          <h2>Practical document tools built right in.</h2>
+          <p class="section-desc">Available in both GitHub and Marketplace editions. Every tool runs on-demand when triggered—with zero idle background overhead.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Smart PDF Organiser</h3>
+            <p>Visually rearrange, rotate, duplicate, delete, or insert pages from another PDF with multi-select and full undo/redo before saving.</p>
+          </article>
+          <article class="card">
+            <h3>Fill &amp; Sign</h3>
+            <p>Add text, dates, drawn signatures, imported signature images, ✓ and ✕ marks. Pinch-to-zoom the page (1×–4.5×) and drag the corner handle to resize overlays.</p>
+          </article>
+          <article class="card">
+            <h3>Compress, Merge &amp; Split</h3>
+            <p>Shrink PDFs with 50 KB–1 MB presets or a custom KB target, combine multiple PDFs into one, or split a PDF every N pages into a folder.</p>
+          </article>
+          <article class="card">
+            <h3>Image to PDF &amp; PDF to Image</h3>
+            <p>Create a PDF directly from your Home Screen photos, or export selected PDF pages as JPG or PNG images.</p>
+          </article>
+          <article class="card">
+            <h3>Watermark, Extract Text &amp; Images</h3>
+            <p>Stamp custom diagonal or horizontal watermarks, extract selectable text to clipboard or <code>.txt</code>, and save embedded images from PDF or Word files.</p>
+          </article>
+          <article class="card">
+            <h3>Excel Quick Intelligence</h3>
+            <p>Select cells to view Sum, Average, Median, Min/Max, % Change, StdDev, and Duplicates—plus Freeze Row 1/Col A, Sort, Filter, Formula Inspector, and CSV export.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Experimental Labs -->
+    <section id="labs" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Experimental Labs</span>
+          <h2>Extra reading and comparison workflows, toggleable anytime.</h2>
+          <p class="section-desc">Manage all three offline Experimental Labs features directly from the Home Screen menu.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Dual Document Mode</h3>
+            <p>Open two documents side by side in adjustable split tiles to cross-check notes, invoices, or spreadsheets.</p>
+          </article>
+          <article class="card">
+            <h3>Adaptive Reading Mode</h3>
+            <p>Switch DOCX and TXT files into a clean, eye-comfort reading layout without modifying the original file.</p>
+          </article>
+          <article class="card">
+            <h3>Smart Document Recovery</h3>
+            <p>Inspect magic bytes and rescue readable content from damaged or misnamed office files offline.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editions Comparison -->
+    <section id="editions" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Transparent Distribution</span>
+          <h2>GitHub Edition vs. Marketplace Edition</h2>
+          <p class="section-desc">DocLite ships in two identical-featured builds tailored to how you prefer to receive app updates.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <span class="pill-tag tag-indigo">GITHUB EDITION</span>
+            <h3>Direct APK + In-App GitHub OTA</h3>
+            <ul class="edition-list">
+              <li>Published directly on <a href="https://github.com/newone-prog/DocLite/releases" rel="noopener noreferrer">GitHub Releases</a>.</li>
+              <li>Includes <code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>, <code>POST_NOTIFICATIONS</code>, and <code>REQUEST_INSTALL_PACKAGES</code> strictly for checking and installing new GitHub OTA releases.</li>
+              <li>Displays a <strong>What's New</strong> dialog with an interactive Toolkit Guide after updating.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <span class="pill-tag tag-excel">MARKETPLACE EDITION</span>
+            <h3>PhonePe Appstore &amp; Uptodown</h3>
+            <ul class="edition-list">
+              <li>Distributed via <a href="https://www.phonepeappstore.com/apps/productivity/doclite/com.doclite.app?page=details&id=com.doclite.app" rel="noopener noreferrer">PhonePe Appstore</a> and <a href="https://doclite.en.uptodown.com/android" rel="noopener noreferrer">Uptodown</a>.</li>
+              <li><strong>Zero internet permissions</strong> (<code>INTERNET</code> and OTA install permissions are completely removed in the manifest).</li>
+              <li>App updates are handled solely by your chosen app store; all document viewing and PDF/Excel tools remain identical.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">FAQ</span>
+          <h2>Frequently asked questions</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Does DocLite require an internet connection to open or edit documents?</summary>
+            <p>No. Every document parser, PDF tool, Fill &amp; Sign editor, and Excel Quick Intelligence feature runs 100% locally on your Android device. The Marketplace Edition does not even request the internet permission.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Why is the DocLite APK under 2 MB?</summary>
+            <p>DocLite uses Android's built-in <code>PdfRenderer</code> and <code>PdfDocument</code> APIs alongside lightweight, custom-written streaming parsers for Word, Excel, and PowerPoint—avoiding bulky third-party native PDF libraries.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What is the difference between the GitHub APK and the PhonePe / Uptodown build?</summary>
+            <p>Both editions share the same viewers and offline Toolkit. The GitHub Edition includes an optional in-app GitHub Releases updater (requiring network and package-install permissions), whereas the Marketplace Edition removes network permissions completely and updates through PhonePe Appstore or Uptodown.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Are there any ads, subscriptions, or user analytics?</summary>
+            <p>No. DocLite has no ads, no paid tiers, and no analytics or crash-tracking SDKs. You can verify this in our <a href="https://newone-prog.github.io/DocLite/privacy/">Privacy Policy</a> and open-source repository.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Which Android versions are supported?</summary>
+            <p>DocLite supports Android 7.0 (API 24) and higher, targeting Android 14 (API 34).</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Options -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Get DocLite</span>
+          <h2>Choose your preferred download source.</h2>
+          <p class="section-desc">Free, ad-free, and under 2 MB across every distribution channel.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card dl-card">
+            <div>
+              <div class="dl-meta">
+                <img src="./assets/doclite-icon.webp" alt="DocLite icon" width="36" height="36" loading="lazy" />
+                <div>
+                  <h3>GitHub Releases</h3>
+                  <p>Direct APK + in-app OTA updates</p>
+                </div>
+              </div>
+            </div>
+            <a class="btn btn-primary" href="https://github.com/newone-prog/DocLite/releases" rel="noopener noreferrer">Download APK</a>
+          </article>
+
+          <article class="card dl-card">
+            <div>
+              <div class="dl-meta">
+                <img src="./assets/phonepe-icon.webp" alt="PhonePe Appstore icon" width="36" height="36" loading="lazy" />
+                <div>
+                  <h3>PhonePe Appstore</h3>
+                  <p>Zero-internet Marketplace Edition</p>
+                </div>
+              </div>
+            </div>
+            <a class="btn btn-secondary" href="https://www.phonepeappstore.com/apps/productivity/doclite/com.doclite.app?page=details&id=com.doclite.app" rel="noopener noreferrer">Open PhonePe Store</a>
+          </article>
+
+          <article class="card dl-card">
+            <div>
+              <div class="dl-meta">
+                <img src="./assets/uptodown-icon.webp" alt="Uptodown store icon" width="36" height="36" loading="lazy" />
+                <div>
+                  <h3>Uptodown</h3>
+                  <p>Global Android store listing</p>
+                </div>
+              </div>
+            </div>
+            <a class="btn btn-secondary" href="https://doclite.en.uptodown.com/android" rel="noopener noreferrer">Open Uptodown</a>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-row">
+        <div>
+          <strong>DocLite</strong> by <a href="https://white-margin.vercel.app/" rel="noopener noreferrer">White Margin</a> • Built by Devansh Mehrotra in India.
+        </div>
+        <div class="footer-links">
+          <a href="https://newone-prog.github.io/DocLite/privacy/">Privacy Policy</a>
+          <a href="https://github.com/newone-prog/DocLite/releases" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/newone-prog/DocLite/issues" rel="noopener noreferrer">Support &amp; Issues</a>
+          <a href="https://white-margin.vercel.app/" rel="noopener noreferrer">White Margin</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
